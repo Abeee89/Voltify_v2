@@ -1,74 +1,212 @@
 
-You are acting as a Senior Software Architect, Technical Lead,
-Product Analyst, and AI Engineering Consultant.
 
-PROJECT:
-AI-Powered Electrical Learning Platform.
+Act as a Senior Product Manager, Educational Technology Specialist,
 
-TARGET:
-SMK Nasional Berbah, Indonesia.
-Grade X - Basic Electricity / Dasar-Dasar Teknik Ketenagalistrikan.
+and Business Analyst.
 
-IMPORTANT:
-This is a documentation-first project.
-Do not start application development.
+
 
 TASK:
 
-1. Inspect the current repository.
-2. Identify existing source code, documentation, configurations,
-   dependencies, and project conventions.
-3. Preserve existing user work.
-4. Identify whether any previous planning artifacts already exist.
-5. Do not overwrite approved documentation.
-6. Create the proposed documentation directory structure.
-7. Create the root AGENTS.md.
-8. Create the .agents directory structure.
-9. Create documentation templates.
-10. Establish project governance rules.
+Perform complete Product Discovery and Requirements Engineering.
 
-DOCUMENTATION LANGUAGE:
-English.
 
-USER-FACING APPLICATION LANGUAGE:
-Indonesian.
 
-TECHNOLOGY BASELINE:
-- Next.js App Router
-- TypeScript
-- Tailwind CSS
-- shadcn/ui
-- Neon PostgreSQL
-- Drizzle ORM
-- Better Auth
-- Multi-provider LLM
-- AI SDK / provider adapters
-- RAG
-- Motion
-- SVG-based simulation
-- Vitest
-- Playwright
-- Vercel
+PROJECT:
 
-These technologies are proposed baseline decisions.
-Do not silently finalize unresolved architectural decisions.
+AI-Powered Electrical Learning Platform.
+
+
+
+REFERENCE:
+
+Read:
+
+\- AGENTS.md
+
+\- docs/00-governance/
+
+\- Existing project documentation.
+
+
+
+TARGET:
+
+SMK Nasional Berbah.
+
+Grade X - Phase E.
+
+Subject: Basic Electricity.
+
+
+
+CREATE:
+
+
+
+docs/01-discovery/
+
+
+
+1\. PRODUCT-VISION.md
+
+2\. PROBLEM-STATEMENT.md
+
+3\. TARGET-USERS.md
+
+4\. USER-STORIES.md
+
+5\. PRD.md
+
+6\. SCOPE.md
+
+7\. ROADMAP.md
+
+8\. SUCCESS-METRICS.md
+
+9\. CURRICULUM-MAPPING.md
+
+
+
+REQUIREMENTS:
+
+
+
+A. User roles:
+
+\- Admin
+
+\- Teacher
+
+\- Student
+
+
+
+B. Authentication:
+
+\- Teacher-generated unique class code.
+
+\- Student registration using class code.
+
+\- Secure session management.
+
+\- Role-based permissions.
+
+
+
+C. Learning:
+
+\- Curriculum-based materials.
+
+\- Learning modules.
+
+\- Learning objectives.
+
+\- Multimedia content.
+
+\- Interactive electrical simulations.
+
+
+
+D. Assessment:
+
+\- Multiple-choice questions.
+
+\- Teacher assessment management.
+
+\- Deterministic scoring.
+
+\- Student assessment history.
+
+
+
+E. AI:
+
+\- Context-aware AI Tutor.
+
+\- Multi-provider LLM.
+
+\- RAG-based knowledge retrieval.
+
+\- AI-generated diagnostic feedback.
+
+\- Personalized learning recommendations.
+
+
+
+F. Additional:
+
+\- Learning analytics.
+
+\- Student progress.
+
+\- Learning history.
+
+\- Notes and flashcards.
+
+\- Gamification.
+
+
+
+G. Educational alignment:
+
+\- Map CP and ATP to learning objectives.
+
+\- Map learning objectives to materials.
+
+\- Map learning objectives to assessment indicators.
+
+\- Map learning objectives to simulations.
+
+
+
+Do not invent official school curriculum documents.
+
+Identify missing CP/ATP references and mark them as
+
+REQUIRING SCHOOL VALIDATION.
+
+
+
+For every functional requirement:
+
+\- Assign a unique ID.
+
+\- Define priority.
+
+\- Define user role.
+
+\- Define acceptance criteria.
+
+\- Identify dependencies.
+
+
+
+For every non-functional requirement:
+
+\- Define measurable criteria where possible.
+
+
 
 OUTPUT:
 
-- Repository audit report.
-- Documentation directory structure.
-- AGENTS.md.
-- Project governance documents.
-- Agent workflow structure.
-- Initial project status.
-- Identified blockers.
+Complete Product Discovery documentation.
 
-CONSTRAINTS:
 
-- Do not implement application features.
-- Do not install dependencies.
-- Do not run database migrations.
-- Do not delete existing files.
-- Do not overwrite existing approved decisions.
 
-STOP after initialization and report the results.
+DO NOT:
+
+\- Write application code.
+
+\- Install dependencies.
+
+\- Create database migrations.
+
+\- Begin implementation.
+
+
+
+STOP for human review and approval.
+
+
+
