@@ -58,8 +58,9 @@ clusters produce.
 
 ## 4. Current Position
 
-P1 is complete as documentation and awaits the G1 human decision. The next action is stated in
-`docs/00-governance/PROJECT-STATUS.md` §5.
+P1 is approved. Phase state and the next action are recorded only in
+`docs/00-governance/PROJECT-STATUS.md` §1–§2 and §5; this roadmap deliberately does not repeat
+them, because two copies of a gate state drift apart.
 
 ---
 

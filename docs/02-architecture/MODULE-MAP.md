@@ -1,0 +1,113 @@
+# Module Map
+
+Stage: 2 — Architecture
+Purpose: fix the module boundaries, the public contract of each module, the tables it owns and
+the dependencies it may declare. `SDD.md` §5 states the dependency rule; this document applies
+it module by module.
+
+## 1. Modules
+
+| Module | Responsibility | Owned tables | Depends on | Requirements |
+| :--- | :--- | :--- | :--- | :--- |
+| `identity` | Account lifecycle, credential verification, session issue and revocation, role guards, login throttling | `users`, `sessions`, `accounts`, `login_attempts` | `platform/auth`, `platform/db` | `FR-AUTH-001`, `FR-AUTH-002`, `FR-AUTH-004`, `FR-AUTH-005`, `FR-AUTH-006`, `FR-AUTH-007`, `FR-ADMIN-001`, `FR-ADMIN-002` |
+| `classes` | Class creation, join-code lifecycle, enrollment, roster | `classes`, `class_codes`, `class_enrollments` | `identity` | `FR-CLASS-001`–`FR-CLASS-007`, `FR-AUTH-003` |
+| `learning` | Module authoring, publication, ordering, objectives, section rendering input | `learning_modules`, `module_sections`, `module_objectives` | `admin` (CP rows), `classes` (enrollment checks) | `FR-LEARN-001`–`FR-LEARN-007` |
+| `simulation` | Pure electrical engine, parameter clamping, formula output, snapshot serialization | none (stateless) | nothing outside its own folder | `FR-SIM-001`–`FR-SIM-010`, `FR-EXTRA-004` |
+| `assessment` | Item authoring, distractor diagnosis, assessment publication, attempts, scoring, review, retake approval | `assessments`, `questions`, `question_options`, `assessment_attempts`, `student_answers`, `assessment_results` | `classes`, `learning` | `FR-ASSESS-001`–`FR-ASSESS-010` |
+| `ai-core` | Provider registry and adapters, prompt registry, retrieval, validation, quotas, call log | `ai_calls`, `ai_prompts`, `ai_quotas`, `material_chunks` | `learning` (source content) | `FR-AI-001`, `FR-AI-002`, `FR-AI-003`, `FR-AI-011`, `FR-AI-012`, `FR-AI-013`, `FR-AI-014` |
+| `ai-feedback` | Diagnostic evaluation orchestration, persistence, remedial set proposal | `ai_evaluations`, `remedial_sets`, `remedial_items` | `assessment`, `ai-core` | `FR-AI-004`, `FR-AI-005`, `FR-AI-006`, `FR-AI-010` |
+| `ai-tutor` | Context assembly, streaming, assessment guardrail | `chat_sessions`, `chat_messages` | `ai-core`, `assessment` (attempt state), `learning` | `FR-AI-007`, `FR-AI-008`, `FR-AI-009` |
+| `analytics` | Progress projection, misconception heatmap, activity log, CSV export | `learning_events`, `student_progress` | `assessment`, `learning`, `ai-feedback`, `ai-tutor` | `FR-ANALYTICS-001`–`FR-ANALYTICS-005` |
+| `engagement` | Notes, flashcards, badge awards | `notes`, `flashcards`, `flashcard_reviews`, `student_badges` | `learning`, `assessment` | `FR-EXTRA-001`, `FR-EXTRA-002`, `FR-EXTRA-003` |
+| `notifications` | Three-event notification records and read state | `notifications` | `assessment`, `ai-feedback`, `classes` | `FR-NOTIF-001`, `FR-NOTIF-002`, `FR-NOTIF-003` |
+| `admin` | Academic years, class master data, CP mapping, AI usage view | `academic_years`, `cp_mappings` | `identity`, `ai-core` (read) | `FR-ADMIN-003`, `FR-ADMIN-004` |
+
+## 2. Dependency Graph
+
+```mermaid
+flowchart TD
+    identity
+    classes --> identity
+    admin --> identity
+    learning --> admin
+    learning --> classes
+    assessment --> classes
+    assessment --> learning
+    aiCore[ai-core] --> learning
+    aiFeedback[ai-feedback] --> assessment
+    aiFeedback --> aiCore
+    aiTutor[ai-tutor] --> aiCore
+    aiTutor --> assessment
+    aiTutor --> learning
+    analytics --> assessment
+    analytics --> learning
+    analytics --> aiFeedback
+    analytics --> aiTutor
+    engagement --> learning
+    engagement --> assessment
+    notifications --> assessment
+    notifications --> aiFeedback
+    notifications --> classes
+    simulation
+```
+
+The graph is acyclic by construction. `simulation` has no edges: it is a leaf module that the
+`app` layer imports directly, which is what keeps `FR-SIM-001` honest.
+
+## 3. Public Contracts
+
+Each module exposes a small surface from `modules/<name>/index.ts`; everything else is private.
+
+| Module | Public functions (signature intent) |
+| :--- | :--- |
+| `identity` | `requireRole(role)`, `getSession()`, `signInWithCredentials()`, `resetCredential()`, `setCredentialPolicy()` |
+| `classes` | `createClass()`, `rotateJoinCode()`, `joinByCode()`, `listRoster()`, `removeEnrollment()`, `isEnrolled(studentId, classId)` |
+| `learning` | `listModulesForStudent()`, `getModuleForStudent()`, `saveModule()`, `publishModule()`, `getModuleSequence()` |
+| `simulation` | `compute<Sim>(input)` per simulation, `clampParams()`, `toSnapshot()` |
+| `assessment` | `authorItem()`, `publishAssessment()`, `startAttempt()`, `submitAttempt()`, `scoreAttempt()`, `getAttemptState()`, `reviewAttempt()`, `grantRetake()` |
+| `ai-core` | `generateFeedback()`, `streamTutorReply()`, `retrieveChunks()`, `checkQuota()`, `recordCall()` |
+| `ai-feedback` | `evaluateAttempt()`, `getEvaluationForAttempt()`, `proposeRemedialSet()`, `approveRemedialSet()` |
+| `ai-tutor` | `askTutor()`, `getConversation()`, `appendMessage()` |
+| `analytics` | `recordEvent()`, `getStudentProgress()`, `getClassHeatmap()`, `exportAttemptsCsv()` |
+| `engagement` | `saveNote()`, `createFlashcard()`, `reviewFlashcard()`, `awardBadgeIfEligible()` |
+| `notifications` | `notifyFeedbackReady()`, `notifyAssessmentPublished()`, `remindCodeExpiry()`, `listNotifications()`, `markRead()` |
+| `admin` | `upsertAcademicYear()`, `upsertClassMaster()`, `upsertCpMapping()`, `getAiUsage()` |
+
+Functions take an explicit actor context (session identity plus role) as their first argument;
+they never read the session themselves. This makes every authorization decision testable without
+a browser and keeps the guard in one place per entry point.
+
+## 4. Cross-Module Rules
+
+1. A module may read another module's data only by calling its exported function. Direct SQL
+   against a foreign table is a defect and fails review.
+2. A module may not import another module's internal file path, only its `index.ts`.
+3. Circular dependencies are forbidden; if two modules need each other, one responsibility is in
+   the wrong module.
+4. `analytics` is always a reader. It may not write into `assessment`, `learning` or `ai-*`
+   tables.
+5. `notifications` is always a writer of its own table and a reader of the event that caused the
+   notification; it never sends anything out of process (ADR-0009).
+6. `simulation` may not import `ai-core`; the tutor handoff is assembled by the page from a
+   snapshot, not by the engine.
+
+## 5. Requirement Coverage Check
+
+| Requirement group | Module(s) | Covered |
+| :--- | :--- | :--- |
+| `FR-AUTH-*` | `identity` | All seven |
+| `FR-CLASS-*` | `classes` | All seven |
+| `FR-LEARN-*` | `learning` | All seven |
+| `FR-SIM-*` | `simulation` | All ten |
+| `FR-ASSESS-*` | `assessment` | All ten |
+| `FR-AI-*` | `ai-core`, `ai-feedback`, `ai-tutor` | All fourteen |
+| `FR-ANALYTICS-*` | `analytics` | All five |
+| `FR-EXTRA-*` | `engagement`, `simulation` | All four |
+| `FR-NOTIF-*` | `notifications` | All three |
+| `FR-ADMIN-*` | `identity`, `admin` | All four |
+
+---
+
+Status: DRAFT
+Owner: Research Student
+Last Updated: 2026-12-05
