@@ -77,6 +77,6 @@ in the retrieval code changes, only the corpus (`RAG-ARCHITECTURE.md` §1).
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-05

@@ -170,6 +170,6 @@ Every AI call writes an `ai_calls` row (`NFR-OBS-001`); the evaluator reads thes
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-05
