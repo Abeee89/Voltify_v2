@@ -141,6 +141,6 @@ be ported, and its palette, radius and focus ring are replaced by tokens.
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-05
