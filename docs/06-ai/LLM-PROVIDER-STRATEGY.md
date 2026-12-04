@@ -4,7 +4,7 @@ Stage: 6 — AI
 Scope: how the multi-provider requirement (`FR-AI-001`, `FR-AI-002`) is turned into a concrete
 provider matrix, selection criteria, and the stub that unblocks development while `BLK-003` is
 open. No provider key, model name or budget number in this document is a commitment; the values
-are placeholders that `BLK-003` resolves, and the schema already fixed the embedding dimension
+are configuration defaults that `BLK-003` resolves, and the schema already fixed the embedding dimension
 at 1536 (`DATA-DICTIONARY.md` `material_chunks.embedding`) so a provider change never touches
 the table.
 Related: ADR-0005, `BLOCKERS.md` `BLK-003`, `AI-COST-AND-RATE-LIMIT.md`, `TECH-STACK.md` §4.
@@ -90,7 +90,7 @@ and `SM-03` machinery run against deterministic text before a real provider exis
 | :--- | :--- | :--- | :--- |
 | `diagnostic-feedback@1` | Structured generation | 0.2 | Scores and diagnoses are deterministic inputs; low temperature keeps the narrative stable |
 | `tutor-socratic@1` | Streaming | 0.4 | Question-led tutoring benefits from slight variety |
-| `tutor-guarded@1` | Streaming | 0.2 | Must be conservative; refusal phrasing is more important than variety |
+| `tutor-guarded@1` | Streaming | 0.2 | Conservative by design; refusal phrasing matters more than variety |
 
 Temperatures are prompt metadata, not adapter defaults, so they move with the version.
 
