@@ -1,0 +1,387 @@
+%% ERD for the AI-powered electrical learning platform.
+%% Keys and discriminator columns only; the full column list is docs/03-data/DATA-DICTIONARY.md.
+%% Raw Mermaid source: render with a Mermaid viewer or embed in docs/03-data/ERD.md.
+erDiagram
+    users {
+        uuid id PK
+        text username_nisn UK
+        text email UK
+        user_role role
+        user_status status
+        boolean must_change_credential
+    }
+    accounts {
+        uuid id PK
+        uuid user_id FK
+        text provider_id
+        text account_id
+        text password_hash
+    }
+    sessions {
+        uuid id PK
+        uuid user_id FK
+        text token_hash UK
+        timestamptz expires_at
+        timestamptz revoked_at
+    }
+    verifications {
+        uuid id PK
+        text identifier
+        text token_hash
+        text purpose
+        timestamptz expires_at
+    }
+    login_attempts {
+        bigserial id PK
+        text identifier_hash
+        boolean succeeded
+        timestamptz attempted_at
+    }
+    academic_years {
+        uuid id PK
+        text name UK
+        date starts_on
+        date ends_on
+        boolean is_active
+    }
+    subjects {
+        uuid id PK
+        text code UK
+        text name
+        text phase
+    }
+    cp_mappings {
+        uuid id PK
+        uuid subject_id FK
+        text cp_code
+        text element
+        validation_status validation_status
+    }
+    classes {
+        uuid id PK
+        uuid academic_year_id FK
+        uuid subject_id FK
+        uuid teacher_id FK
+        text name
+        timestamptz archived_at
+    }
+    class_codes {
+        uuid id PK
+        uuid class_id FK
+        text code UK
+        timestamptz expires_at
+        timestamptz revoked_at
+    }
+    class_enrollments {
+        uuid id PK
+        uuid class_id FK
+        uuid student_id FK
+        timestamptz enrolled_at
+        timestamptz removed_at
+    }
+    learning_modules {
+        uuid id PK
+        uuid subject_id FK
+        uuid cp_mapping_id FK
+        text title
+        int order_index
+        module_status status
+    }
+    module_objectives {
+        uuid id PK
+        uuid module_id FK
+        text code
+        text statement
+        cognitive_level cognitive_level
+    }
+    module_sections {
+        uuid id PK
+        uuid module_id FK
+        int order_index
+        text heading
+        section_content_type content_type
+    }
+    module_simulation_links {
+        uuid id PK
+        uuid module_id FK
+        uuid simulation_id FK
+        uuid objective_id FK
+        int order_index
+    }
+    simulations {
+        uuid id PK
+        text key UK
+        text name
+        text engine_version
+        boolean is_enabled
+    }
+    assessments {
+        uuid id PK
+        uuid class_id FK
+        uuid module_id FK
+        assessment_type type
+        assessment_status status
+        timestamptz opens_at
+        timestamptz closes_at
+    }
+    questions {
+        uuid id PK
+        uuid assessment_id FK
+        text topic_tag
+        cognitive_level cognitive_level
+        numeric points
+        int order_index
+    }
+    question_options {
+        uuid id PK
+        uuid question_id FK
+        char label
+        text text_markdown
+        boolean is_correct
+        text distractor_diagnosis
+    }
+    question_indicators {
+        uuid id PK
+        uuid question_id FK
+        text indicator_code
+        text indicator_text
+    }
+    assessment_attempts {
+        uuid id PK
+        uuid assessment_id FK
+        uuid class_id FK
+        uuid student_id FK
+        int attempt_number
+        attempt_status status
+        timestamptz expires_at
+        timestamptz submitted_at
+    }
+    student_answers {
+        uuid id PK
+        uuid attempt_id FK
+        uuid question_id FK
+        uuid selected_option_id FK
+        boolean is_correct
+        timestamptz answered_at
+    }
+    assessment_results {
+        uuid id PK
+        uuid attempt_id FK
+        numeric score
+        numeric max_score
+        numeric percentage
+        text algorithm_version
+    }
+    retake_approvals {
+        uuid id PK
+        uuid assessment_id FK
+        uuid student_id FK
+        uuid granted_by FK
+        uuid used_by_attempt_id FK
+    }
+    ai_prompts {
+        uuid id PK
+        text key
+        int version
+        boolean is_active
+    }
+    ai_calls {
+        bigserial id PK
+        ai_feature feature
+        uuid user_id FK
+        text prompt_key
+        int prompt_version
+        ai_outcome outcome
+        timestamptz created_at
+    }
+    ai_evaluations {
+        uuid id PK
+        uuid attempt_id FK
+        uuid student_id FK
+        jsonb misconception_map
+        jsonb weak_topics
+        boolean generated_without_ai
+        uuid_array chunk_ids
+        int revision
+    }
+    remedial_sets {
+        uuid id PK
+        uuid evaluation_id FK
+        uuid student_id FK
+        text topic_tag
+        remedial_status status
+    }
+    remedial_items {
+        uuid id PK
+        uuid set_id FK
+        uuid question_id FK
+        int order_index
+    }
+    chat_sessions {
+        uuid id PK
+        uuid student_id FK
+        uuid module_id FK
+        timestamptz last_message_at
+    }
+    chat_messages {
+        bigserial id PK
+        uuid session_id FK
+        chat_role role
+        text content
+        text prompt_version
+    }
+    ai_quotas {
+        uuid id PK
+        quota_scope scope
+        uuid scope_id
+        date period_start
+        int requests_used
+        int tokens_used
+    }
+    material_chunks {
+        uuid id PK
+        uuid module_id FK
+        uuid section_id FK
+        text topic_tag
+        text heading_path
+        vector embedding
+        int chunk_index
+    }
+    learning_events {
+        bigserial id PK
+        uuid student_id FK
+        uuid class_id FK
+        uuid module_id FK
+        event_type event_type
+        timestamptz occurred_at
+    }
+    student_progress {
+        uuid id PK
+        uuid student_id FK
+        uuid module_id FK
+        progress_status status
+        int reading_seconds
+    }
+    simulation_attempts {
+        uuid id PK
+        uuid student_id FK
+        uuid simulation_id FK
+        uuid module_id FK
+        jsonb params
+        jsonb result
+    }
+    notes {
+        uuid id PK
+        uuid student_id FK
+        uuid module_id FK
+        text content
+    }
+    flashcards {
+        uuid id PK
+        uuid student_id FK
+        uuid module_id FK
+        text front
+        text back
+    }
+    flashcard_reviews {
+        uuid id PK
+        uuid flashcard_id FK
+        flashcard_result result
+        timestamptz reviewed_at
+    badges {
+        text key UK
+        text name
+        jsonb criteria
+    }
+    student_badges {
+        uuid student_id PK
+        uuid badge_id PK
+        timestamptz awarded_at
+    }
+    notifications {
+        bigserial id PK
+        uuid user_id FK
+        notification_kind kind
+        text entity_type
+        uuid entity_id
+        text dedupe_key UK
+        timestamptz read_at
+    }
+    audit_logs {
+        bigserial id PK
+        uuid actor_user_id FK
+        text action
+        text entity_type
+        text entity_id
+        timestamptz created_at
+    }
+
+    users ||--o{ accounts : has
+    users ||--o{ sessions : opens
+    users ||--o{ classes : teaches
+    users ||--o{ class_enrollments : joins
+    users ||--o{ assessment_attempts : attempts
+    users ||--o{ ai_evaluations : receives
+    users ||--o{ retake_approvals : grants
+    users ||--o{ chat_sessions : asks
+    users ||--o{ simulation_attempts : explores
+    users ||--o{ learning_events : generates
+    users ||--o{ student_progress : accumulates
+    users ||--o{ notes : writes
+    users ||--o{ flashcards : creates
+    users ||--o{ student_badges : earns
+    users ||--o{ notifications : receives
+    users ||--o{ ai_calls : triggers
+    users ||--o{ audit_logs : performs
+
+    academic_years ||--o{ classes : scopes
+    subjects ||--o{ classes : defines
+    subjects ||--o{ cp_mappings : publishes
+    subjects ||--o{ learning_modules : contains
+    cp_mappings ||--o{ learning_modules : anchors
+
+    classes ||--o{ class_codes : issues
+    classes ||--o{ class_enrollments : holds
+    classes ||--o{ assessments : owns
+    classes ||--o{ assessment_attempts : authorizes
+
+    learning_modules ||--o{ module_objectives : states
+    learning_modules ||--o{ module_sections : contains
+    learning_modules ||--o{ module_simulation_links : maps
+    learning_modules ||--o{ assessments : supplies
+    learning_modules ||--o{ material_chunks : indexed_as
+    learning_modules ||--o{ chat_sessions : contextualizes
+    learning_modules ||--o{ student_progress : tracks
+    learning_modules ||--o{ notes : annotated_by
+    learning_modules ||--o{ flashcards : drilled_by
+    module_sections ||--o{ material_chunks : chunked_into
+    simulations ||--o{ module_simulation_links : demonstrated_by
+    simulations ||--o{ simulation_attempts : exercised_in
+    module_objectives ||--o{ module_simulation_links : targets
+
+    assessments ||--o{ questions : contains
+    assessments ||--o{ assessment_attempts : attempted_in
+    assessments ||--o{ retake_approvals : allows
+    questions ||--o{ question_options : offers
+    questions ||--o{ question_indicators : measures
+    questions ||--o{ student_answers : answered_in
+    questions ||--o{ remedial_items : reused_in
+
+    assessment_attempts ||--o{ student_answers : records
+    question_options ||--o{ student_answers : chosen_as
+    assessment_attempts ||--|| assessment_results : scored_as
+    assessment_attempts ||--o| ai_evaluations : explained_by
+    retake_approvals }o--o| assessment_attempts : consumed_by
+
+    ai_evaluations ||--o{ remedial_sets : proposes
+    remedial_sets ||--o{ remedial_items : lists
+
+    chat_sessions ||--o{ chat_messages : contains
+    flashcards ||--o{ flashcard_reviews : reviewed_in
+    badges ||--o{ student_badges : catalogued_as
+
+%% ---
+%%
+%% Status: DRAFT
+%% Owner: Research Student
+%% Last Updated: 2026-12-05
