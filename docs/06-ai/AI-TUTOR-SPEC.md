@@ -46,6 +46,35 @@ page can never disagree about whether an attempt is open.
 
 ## 4. Streaming Contract
 
+
+```mermaid
+sequenceDiagram
+    participant S as Student browser
+    participant H as Route handler
+    participant T as ai-tutor module
+    participant A as assessment module
+    participant Q as ai-core quota
+    participant R as Retriever
+    participant P as Provider adapter
+    S->>H: POST question + page context + snapshot
+    H->>T: askTutor(actor, context)
+    T->>A: getAttemptState(studentId)
+    alt attempt open
+        T->>T: tutor-guarded-v1 (hints only)
+    else no open attempt
+        T->>T: tutor-socratic-v1
+    end
+    T->>Q: checkQuota(studentId, classId)
+    Q-->>T: allow
+    T->>R: retrieveChunks(weak topics)
+    R-->>T: chunks
+    T->>P: streamText(context)
+    P-->>H: token stream
+    H-->>S: delta frames
+    H-->>S: done frame with message_id and chunk_ids
+    T->>T: persist message pair and call record
+```
+
 | Aspect | Spec |
 | :--- | :--- |
 | Transport | `POST /api/v1/tutor/stream`, `text/event-stream` of `{ delta }` frames, then `{ done: true, message_id, chunk_ids }` (`API-SPEC.md` §8) |

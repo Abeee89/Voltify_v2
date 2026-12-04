@@ -19,7 +19,42 @@ Related: `API-SPEC.md` §8, `DATA-FLOW.md` §6, `SDD.md` §8.2, `AI-ASSESSMENT-S
 | Weak topics | Topic tags below the mastery threshold | computed list, may be empty |
 | Retrieved chunks | `ai-core.retrieveChunks` over weak topics | ids recorded even when empty |
 
-An evaluation is generated only for a submitted or expired attempt (`OP-AI-01`). It is persisted
+An evaluation is generated only for a submitted or expired attempt (`OP-AI-01`) and is persisted
+once per attempt (`ai_evaluations.attempt_id` unique), with `revision` incrementing on teacher
+regeneration. The pipeline:
+
+```mermaid
+sequenceDiagram
+    participant As as assessment module
+    participant F as ai-feedback module
+    participant Q as ai-core quota
+    participant R as Retriever
+    participant P as Provider adapter
+    participant V as Validator
+    participant D as Neon
+    participant N as notifications
+    As->>F: evaluateAttempt(attemptId)
+    F->>Q: checkQuota(studentId, classId)
+    alt quota exhausted
+        Q-->>F: RATE_LIMITED
+        F->>D: store fallback evaluation (reason quota)
+    else quota available
+        F->>R: retrieveChunks(weak topics)
+        R-->>F: chunks
+        F->>P: generateObject(schema, context)
+        P-->>F: candidate narrative
+        F->>V: schema + numeric cross-check
+        alt valid
+            V-->>F: accepted
+            F->>D: insert evaluation with chunk ids and prompt version
+        else invalid or provider error
+            F->>D: insert fallback evaluation (generated_without_ai)
+        end
+    end
+    F->>N: notifyFeedbackReady(studentId, attemptId)
+    N->>D: insert notification
+```
+
 once per attempt (`ai_evaluations.attempt_id` unique), with `revision` incrementing on teacher
 regeneration.
 

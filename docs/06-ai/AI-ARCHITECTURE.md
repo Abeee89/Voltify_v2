@@ -76,8 +76,8 @@ row is stored and counted against `SM-02`.
 ```mermaid
 flowchart TD
     H[POST /api/v1/tutor/stream] --> G[Guardrail: attempt open?]
-    G -->|open| G1[tutor-guarded@1, hints only]
-    G -->|closed| G2[tutor-socratic@1]
+    G -->|open| G1[tutor-guarded-v1, hints only]
+    G -->|closed| G2[tutor-socratic-v1]
     G1 --> Q[ai-core.checkQuota]
     G2 --> Q
     Q -->|blocked| RATE[Rate-limit frame, stream closes]
