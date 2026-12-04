@@ -1,0 +1,88 @@
+%% User Flow — Stage 5 — UX and UI
+%% Machine-readable companion to USER-FLOW.md: one node per screen, one edge per transition.
+%% Step-level detail (fields, states, messages) stays in USER-FLOW.md §2.
+flowchart LR
+    subgraph Pub["Publik"]
+        LOGIN["/masuk = masuk staf"]
+        SLOGIN["/siswa/masuk = masuk siswa"]
+        JOIN["/gabung = gabung kelas"]
+        CHANGE["Ubah kredensial wajib"]
+    end
+
+    subgraph Siswa["Siswa"]
+        SHOME["/siswa = beranda"]
+        MODULE["/siswa/modul/:moduleId"]
+        SIM["/siswa/simulasi/:simId"]
+        ATTEMPT["/siswa/asesmen/:assessmentId"]
+        RESULT["/siswa/asesmen/:assessmentId/hasil"]
+        FEEDBACK["/siswa/umpan-balik/:attemptId"]
+        NOTES["/siswa/catatan"]
+        CARDS["/siswa/kartu"]
+        TUTOR["Panel tutor"]
+    end
+
+    subgraph Guru["Guru"]
+        THOME["/guru = beranda"]
+        CLASSES["/guru/kelas/:id = roster + kode"]
+        MODULES["/guru/modul/:id = penulisan modul"]
+        BANK["/guru/bank-soal"]
+        ASSESS["/guru/asesmen/:id"]
+        HEATMAP["/guru/peta"]
+        EXPORT["/guru/ekspor"]
+    end
+
+    subgraph Admin["Admin"]
+        AHOME["/admin = ringkasan"]
+        USERS["/admin/pengguna"]
+        MASTER["/admin/data-master"]
+        CP["/admin/kurikulum"]
+        AIUSE["/admin/ai"]
+    end
+
+    LOGIN --> TEMP{"kredensial sementara?"}
+    SLOGIN --> TEMP
+    TEMP -->|ya| CHANGE
+    TEMP -->|tidak| HOME{"peran"}
+    CHANGE --> HOME
+    HOME -->|siswa| ENROLL{"sudah punya kelas?"}
+    HOME -->|guru| THOME
+    HOME -->|admin| AHOME
+    ENROLL -->|belum| JOIN
+    ENROLL -->|sudah| SHOME
+    JOIN --> SHOME
+
+    SHOME --> MODULE
+    SHOME --> NOTES
+    SHOME --> CARDS
+    SHOME --> TUTOR
+    MODULE --> SIM
+    MODULE --> ATTEMPT
+    ATTEMPT -->|kumpul atau kedaluwarsa| RESULT
+    RESULT --> FEEDBACK
+    FEEDBACK -->|set remedial disetujui| ATTEMPT
+    SIM --> TUTOR
+    TUTOR -.->|mode asesmen saat attempt terbuka| ATTEMPT
+
+    THOME --> CLASSES
+    THOME --> MODULES
+    THOME --> ASSESS
+    THOME --> HEATMAP
+    THOME --> EXPORT
+    CLASSES --> ASSESS
+    MODULES --> ASSESS
+    BANK --> ASSESS
+    ASSESS -->|setelah ditutup| HEATMAP
+    HEATMAP --> EXPORT
+
+    AHOME --> USERS
+    AHOME --> MASTER
+    AHOME --> CP
+    AHOME --> AIUSE
+
+%% Access rules: every edge is refused server-side when the actor does not hold the role of the
+%% target shell (AUTH-RBAC.md §4). The tutor edge is student-only; HEATMAP and EXPORT are
+%% owner-scoped to the teacher's own classes.
+%% ---
+%% Status: DRAFT
+%% Owner: Research Student
+%% Last Updated: 2026-12-05

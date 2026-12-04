@@ -202,6 +202,6 @@ Reads are page loads. They are indexed because their guards are part of the secu
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-05

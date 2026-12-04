@@ -247,6 +247,6 @@ asserted code and the asserted absence are both part of the test.
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-05
