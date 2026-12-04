@@ -566,6 +566,6 @@ enum definitions are consolidated in `DATABASE-CONSTRAINTS.md`; indexes in `INDE
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-05

@@ -143,6 +143,6 @@ partition or shard, and a partition is not added without evidence from the deplo
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-05
