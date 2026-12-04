@@ -63,6 +63,6 @@ P1 is complete as documentation and awaits the G1 human decision. The next actio
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-04
+Last Updated: 2026-12-05

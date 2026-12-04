@@ -47,6 +47,6 @@ These gates are pass/fail: a single observed breach fails the gate for that rele
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-04
+Last Updated: 2026-12-05
