@@ -4,6 +4,14 @@ Stage: 0 — Initialization
 Snapshot: **as-of 2026-12-04**, HEAD `46a9d01` ("15-17"), branch working tree.
 Produced by workflow prompt `0_Initialize Project.md` (tasks 1–4).
 
+## 0. Snapshot Note
+
+The audit describes the tree at `46a9d01`, before this stage's deliverables existed. While this
+stage was being written the repository owner created two commits, `373386f` ("up 00 Plan") and
+`f8368ad` ("up 00 Doc"), which add only this stage's own `.gitignore` and
+`docs/00-governance/` files. Neither commit modifies `AGENTS.md`, the design reference or any
+workflow prompt, so the inventory below remains accurate for everything it audits.
+
 ## 1. Method
 
 Read-only inspection of the working tree: `git ls-files`, `git status --short`, `git log -1`,
