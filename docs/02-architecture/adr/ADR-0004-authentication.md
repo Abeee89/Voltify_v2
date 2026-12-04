@@ -2,7 +2,7 @@
 
 Stage: 2 — Architecture
 Date: 2026-12-05
-Decision status: Recommended, pending G2 approval
+Decision status: Accepted at G2 (2026-12-05); credential capability check remains an implementation task
 
 ## Context
 
@@ -63,6 +63,6 @@ Better Auth directly.
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-05

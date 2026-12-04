@@ -2,7 +2,7 @@
 
 Stage: 2 — Architecture
 Date: 2026-12-05
-Decision status: Recommended, pending G2 approval
+Decision status: Accepted at G2 (2026-12-05)
 
 ## Context
 
@@ -57,6 +57,6 @@ with a serverless driver that does not carry per-request session variables by de
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-05

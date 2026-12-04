@@ -2,7 +2,7 @@
 
 Stage: 2 — Architecture
 Date: 2026-12-05
-Decision status: Recommended, pending G2 approval
+Decision status: Accepted at G2 (2026-12-05)
 
 ## Context
 
@@ -65,6 +65,6 @@ phones and laboratory PCs, and `NFR-PERF-002` allows 16 ms per update at p95.
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-05

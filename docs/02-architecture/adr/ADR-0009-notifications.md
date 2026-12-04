@@ -2,7 +2,7 @@
 
 Stage: 2 — Architecture
 Date: 2026-12-05
-Decision status: Recommended, pending G2 approval
+Decision status: Accepted at G2 (2026-12-05)
 
 ## Context
 
@@ -59,6 +59,6 @@ evaluated attempt, and one per expiring code. The approved scope excludes email 
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-05

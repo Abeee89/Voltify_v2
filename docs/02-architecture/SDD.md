@@ -283,13 +283,13 @@ migrations require an ADR.
 | :--- | :--- | :--- |
 | `adr/ADR-0001-server-first-app-router.md` | Server-first rendering with role-scoped route groups | Accepted (baseline) |
 | `adr/ADR-0002-drizzle-neon.md` | Drizzle ORM on the Neon serverless driver with pooling | Accepted (baseline) |
-| `adr/ADR-0003-mutation-transport.md` | Server actions for UI mutations, route handlers for streaming and export | Recommended, pending G2 |
-| `adr/ADR-0004-authentication.md` | Better Auth with username/NISN credentials for students | Recommended, pending G2 |
-| `adr/ADR-0005-ai-provider-abstraction.md` | Adapter registry and prompt registry behind one interface | Recommended, pending G2 |
-| `adr/ADR-0006-rag-pgvector.md` | pgvector retrieval inside Neon, authoring-time embeddings | Recommended, pending G2 |
-| `adr/ADR-0007-simulation-engine.md` | Framework-free pure engine; Motion and SVG rendering | Recommended, pending G2 |
-| `adr/ADR-0008-authorization-model.md` | Application-layer guards and ownership predicates; RLS deferred | Recommended, pending G2 |
-| `adr/ADR-0009-notifications.md` | In-app notification rows, no external queue in v1 | Recommended, pending G2 |
+| `adr/ADR-0003-mutation-transport.md` | Server actions for UI mutations, route handlers for streaming and export | Accepted at G2 (2026-12-05) |
+| `adr/ADR-0004-authentication.md` | Better Auth with username/NISN credentials for students | Accepted at G2 (2026-12-05) |
+| `adr/ADR-0005-ai-provider-abstraction.md` | Adapter registry and prompt registry behind one interface | Accepted at G2 (2026-12-05) |
+| `adr/ADR-0006-rag-pgvector.md` | pgvector retrieval inside Neon, authoring-time embeddings | Accepted at G2 (2026-12-05) |
+| `adr/ADR-0007-simulation-engine.md` | Framework-free pure engine; Motion and SVG rendering | Accepted at G2 (2026-12-05) |
+| `adr/ADR-0008-authorization-model.md` | Application-layer guards and ownership predicates; RLS deferred | Accepted at G2 (2026-12-05) |
+| `adr/ADR-0009-notifications.md` | In-app notification rows, no external queue in v1 | Accepted at G2 (2026-12-05) |
 
 ## 17. Traceability
 
@@ -309,6 +309,6 @@ migrations require an ADR.
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-05

@@ -50,6 +50,6 @@ deployment, never at request time.
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-05

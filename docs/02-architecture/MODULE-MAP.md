@@ -108,6 +108,6 @@ a browser and keeps the guard in one place per entry point.
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-05
