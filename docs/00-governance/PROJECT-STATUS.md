@@ -11,9 +11,9 @@ creates it.
 | :--- | :--- | :--- | :--- |
 | 0 | Initialization | `.gitignore`, `docs/00-governance/` (6 documents), `AGENTS.md`, `docs/` skeleton | APPROVED — 2026-12-05 |
 | 1 | Discovery | `docs/01-discovery/` (9 documents) | APPROVED — 2026-12-05 |
-| 2 | Specification | `docs/02-architecture/` (6 documents + 9 ADRs, G2 approved), `docs/03-data/` (8 documents, G3 approved), `docs/04-api/` (5 documents, G4 approved), `docs/11-quality/SECURITY-CHECKLIST.md` (G4 approved), `docs/05-ux/` (8 documents, G5 approved), `docs/06-ai/` (11 documents, G6 approved) | APPROVED — G2, G3, G4, G5 and G6 approved 2026-12-05 |
+| 2 | Specification | `docs/02-architecture/` (6 documents + 9 ADRs, G2 approved), `docs/03-data/` (8 documents, G3 approved), `docs/04-api/` (5 documents, G4 approved), `docs/11-quality/SECURITY-CHECKLIST.md` (G4 approved), `docs/05-ux/` (8 documents, G5 approved), `docs/06-ai/` (11 documents, G6 approved), `docs/07-simulation/` (5 documents, G7 raised) | APPROVED — G2, G3, G4, G5 and G6 approved 2026-12-05; G7 raised, awaiting decision |
 | 3 | Planning | none | NOT STARTED — prompt 7 |
-| 4 | Approval | six of eleven gates closed (G1, G2, G3, G4, G5, G6); G7 is next (§2) | IN PROGRESS |
+| 4 | Approval | six of eleven gates closed (G1, G2, G3, G4, G5, G6); G7 raised and open (§2) | IN PROGRESS |
 | 5 | Implementation | none | NOT STARTED — blocked on final planning approval |
 | 6 | Testing | none | NOT STARTED |
 | 7 | Code Review | none | NOT STARTED |
@@ -31,6 +31,7 @@ creates it.
 | API and Security | Do the endpoint contracts enforce server-side RBAC and safe credential handling? | `docs/04-api/` and `docs/11-quality/SECURITY-CHECKLIST.md` | CLOSED — approved 2026-12-05 |
 | UX and UI | Do the sitemap, the flows, the wireframes, the design system and the accessibility contract describe the interface we will build? | `docs/05-ux/` | CLOSED — approved 2026-12-05 |
 | AI and Simulation | Do the AI architecture, provider strategy, tutor, feedback, RAG, prompts, guardrails, evaluation and cost plans describe the AI we will build? | `docs/06-ai/` | CLOSED — approved 2026-12-05 |
+| Simulation | Do the engine, UI standard, validation plan and module inventory describe the simulations we will build? | `docs/07-simulation/` | OPEN — raised 2026-12-05, awaiting human decision |
 | Final Planning | Are quality, deployment and milestone plans sufficient to start implementation? | `docs/11-quality/`, `docs/12-deployment/` | OPEN — not yet raised by prompt `8` |
 
 Per-prompt gates G7–G8, G10 and G11 follow the same scheme and are enumerated in
@@ -51,7 +52,8 @@ Per-prompt gates G7–G8, G10 and G11 follow the same scheme and are enumerated 
 | `docs/05-ux/` | UX and UI | 8 | APPROVED |
 | `docs/11-quality/` | quality | 1 of 8 planned | APPROVED |
 | `docs/06-ai/` | AI and simulation | 11 | APPROVED |
-| `docs/07-simulation/` … `docs/10-tasks/`, `docs/12-deployment/`, `docs/13-reports/` | later stages | 0 | Empty |
+| `docs/07-simulation/` | simulation | 5 | DRAFT — gate G7 open |
+| `docs/08-workflow/` … `docs/10-tasks/`, `docs/12-deployment/`, `docs/13-reports/` | later stages | 0 | Empty |
 
 ## 4. Blockers
 
@@ -62,12 +64,11 @@ dimension is fixed by the provider decision rather than guessed. None of the thr
 `docs/04-api/`: `BLK-003` bounds provider selection only, and the endpoint contracts already
 express a provider failure as `AI_UNAVAILABLE` regardless of which provider is chosen.
 
-Gate G6 is closed: the AI and simulation planning documents were approved 2026-12-05. The AI
-subsystem is fully specified — service layer, provider matrix, tutor, feedback, RAG, prompts,
-guardrails, evaluation and cost plans — with `BLK-001`/`BLK-002`/`BLK-003` interactions recorded in
-each document. The next action is prompt `6B_AI & Simulation Planning.md` (simulation chapter,
-raising gate G7); no AI application code starts before then, and no simulation code starts before
-G7.
+Gate G7 is raised: the simulation planning documents await review — `SIMULATION-ARCHITECTURE.md`,
+`SIMULATION-ENGINE.md` (nine areas), `SIMULATION-UI-STANDARD.md`, `SIMULATION-VALIDATION.md` and
+`modules/SIMULATION-MODULES.md`. Approving G7 is the human decision this stage stops for; no
+simulation code starts before it closes. The next action after approval is prompt
+`7_Workflow, Task & Specification Planning.md`, whose output raises gate G8.
 
 ---
 
