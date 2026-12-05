@@ -119,6 +119,6 @@ a `CMP-08` segmented control with the active value in the accessible name.
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-05

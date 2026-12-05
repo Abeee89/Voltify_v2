@@ -151,6 +151,6 @@ both modes; the overlay is never the only signal of an event (`ACCESSIBILITY.md`
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-05

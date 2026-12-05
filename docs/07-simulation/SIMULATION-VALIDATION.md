@@ -171,6 +171,6 @@ Related: `FR-SIM-001`–`FR-SIM-010`, `SIMULATION-ENGINE.md`, `SDD.md` §7, ADR-
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-05
