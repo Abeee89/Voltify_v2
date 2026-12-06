@@ -55,6 +55,6 @@ milestone; a threshold is never edited to match an observed result (`SUCCESS-MET
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-06

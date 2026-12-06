@@ -73,6 +73,6 @@ VALIDATION` is reported as `BLOCKED` by `BLK-001`, never as passed.
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-06

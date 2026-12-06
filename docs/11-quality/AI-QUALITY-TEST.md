@@ -71,6 +71,6 @@ input (identical stored result). Results append to the milestone test report.
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-06

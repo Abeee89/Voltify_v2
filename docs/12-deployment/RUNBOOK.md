@@ -62,6 +62,6 @@ promote → log. Time target RTO ≤ 1 hour.
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-06

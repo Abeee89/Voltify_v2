@@ -76,6 +76,6 @@ Vercel build. The drill of DV-07 is rehearsed at M13 and re-run before any prod 
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-06

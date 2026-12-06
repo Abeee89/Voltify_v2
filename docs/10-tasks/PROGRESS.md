@@ -33,28 +33,21 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | Gate | State | Decision artifact |
 | :--- | :--- | :--- |
 | G1–G8 | CLOSED | approved docs of stages 0–7 (see `PROJECT-STATUS.md` §2); G8 approved 2026-12-06 |
-| G9 | OPEN — raised 2026-12-06, awaiting human decision | `docs/11-quality/`, `docs/12-deployment/` (prompt 8) |
+| G9 | CLOSED — approved 2026-12-06 | `docs/11-quality/`, `docs/12-deployment/` (prompt 8) |
 | G10 | NOT YET RAISED | per-milestone plans (prompt 9) |
 | G11 | NOT YET RAISED | `docs/13-reports/` closure reports (prompt 14) |
 
 ## 3. Current Position
 
-Prompt `8_Quality & Deployment Planning.md` has raised G9: the quality plan
-(`TEST-STRATEGY.md`, `TEST-PLAN.md`, `PERFORMANCE-PLAN.md`, `ACCESSIBILITY-TEST.md`,
-`AI-QUALITY-TEST.md`, `SIMULATION-TEST.md`, `ACCEPTANCE-CRITERIA.md`, joining the approved
-`SECURITY-CHECKLIST.md`) and the deployment plan (`DEPLOYMENT.md`, `ENVIRONMENT-VARIABLES.md`,
-`DATABASE-MIGRATION.md`, `BACKUP-RESTORE.md`, `MONITORING.md`, `RUNBOOK.md`,
-`INCIDENT-RESPONSE.md`) await the human decision that closes G9. No milestone starts before
-it, and no milestone starts before its own G10 plan approval. The first milestone to plan
-once G9 closes is M00, and the first to implement after G10 approval is M00 (prompt
-`9_plan_implementation.md`).
+Prompt `8_Quality & Deployment Planning.md` closed G9: the quality plan and the deployment
+plan were approved 2026-12-06 (`PROJECT-STATUS.md` §2). No milestone starts before its own
+G10 plan approval. The first milestone to plan is M00 (prompt `9_plan_implementation.md`),
+and the first to implement after its G10 approval is M00.
 
 ## 4. Next Actions
 
-1. Await the human decision on G9 (approve the quality and deployment plans of
-   `docs/11-quality/` and `docs/12-deployment/` to close the gate).
-2. After G9, per milestone: prompt `9_plan_implementation.md` → G10; prompts 10–17 build;
-   prompt 14 closes each milestone → G11.
+1. Run prompt `9_plan_implementation.md` for M00 → G10; then prompts 10–17 build; prompt 14
+   closes each milestone → G11.
 
 ---
 
