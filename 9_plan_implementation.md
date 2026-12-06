@@ -1,12 +1,10 @@
-
-
 Act as a Senior Technical Lead.
 
 
 
 TASK:
 
-Prepare the implementation plan for milestone \[MILESTONE\_ID].
+Prepare the implementation plan for milestone \[MILESTONE\_M01].
 
 
 
@@ -26,7 +24,7 @@ READ:
 
 TARGET:
 
-\[MILESTONE\_NAME]
+\[MILESTONE\_01]
 
 
 
@@ -34,7 +32,7 @@ CREATE:
 
 
 
-docs/10-tasks/milestones/\[MILESTONE\_ID]/
+docs/10-tasks/milestones/\[MILESTONE\_01]/
 
 
 
@@ -105,6 +103,4 @@ DO NOT:
 
 
 STOP for implementation plan approval.
-
-
 
