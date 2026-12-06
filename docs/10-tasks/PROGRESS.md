@@ -33,31 +33,26 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | Gate | State | Decision artifact |
 | :--- | :--- | :--- |
 | G1–G8 | CLOSED | approved docs of stages 0–7 (see `PROJECT-STATUS.md` §2); G8 approved 2026-12-06 |
-| G9 | NOT YET RAISED | `docs/11-quality/`, `docs/12-deployment/` (prompt 8) |
+| G9 | OPEN — raised 2026-12-06, awaiting human decision | `docs/11-quality/`, `docs/12-deployment/` (prompt 8) |
 | G10 | NOT YET RAISED | per-milestone plans (prompt 9) |
 | G11 | NOT YET RAISED | `docs/13-reports/` closure reports (prompt 14) |
 
 ## 3. Current Position
 
-Prompt `7_Workflow, Task & Specification Planning.md` has produced this plan set:
-
-- `docs/08-workflow/` — eight workflow diagrams (system, authentication, learning, assessment,
-  AI tutor, AI feedback, simulation, development) as Mermaid sources.
-- `docs/09-specifications/` — four spec templates (feature, module, simulation, API) that
-  chapter implementations fill per milestone.
-- `docs/10-tasks/` — this progress file, `MILESTONE-ROADMAP.md` (M00–M15),
-  `TASKS.md` (the register), `BLOCKERS.md` (stage 7 additions) and
-  `IMPLEMENTATION-LOG.md` (empty, opened at the first implementation).
-
-Gate G8 is closed: the complete planning review was approved 2026-12-06 (`PROJECT-STATUS.md`
-§2). The next action is prompt `8_Quality & Deployment Planning.md` (G9) before any milestone
-starts. The first milestone to plan once G9 closes is M00, and the first to implement after
-G10 approval is M00 (prompt `9_plan_implementation.md`).
+Prompt `8_Quality & Deployment Planning.md` has raised G9: the quality plan
+(`TEST-STRATEGY.md`, `TEST-PLAN.md`, `PERFORMANCE-PLAN.md`, `ACCESSIBILITY-TEST.md`,
+`AI-QUALITY-TEST.md`, `SIMULATION-TEST.md`, `ACCEPTANCE-CRITERIA.md`, joining the approved
+`SECURITY-CHECKLIST.md`) and the deployment plan (`DEPLOYMENT.md`, `ENVIRONMENT-VARIABLES.md`,
+`DATABASE-MIGRATION.md`, `BACKUP-RESTORE.md`, `MONITORING.md`, `RUNBOOK.md`,
+`INCIDENT-RESPONSE.md`) await the human decision that closes G9. No milestone starts before
+it, and no milestone starts before its own G10 plan approval. The first milestone to plan
+once G9 closes is M00, and the first to implement after G10 approval is M00 (prompt
+`9_plan_implementation.md`).
 
 ## 4. Next Actions
 
-1. Run prompt `8_Quality & Deployment Planning.md` → `docs/11-quality/` (7 new docs) and
-   `docs/12-deployment/` (7 docs), raising G9; approve to close it.
+1. Await the human decision on G9 (approve the quality and deployment plans of
+   `docs/11-quality/` and `docs/12-deployment/` to close the gate).
 2. After G9, per milestone: prompt `9_plan_implementation.md` → G10; prompts 10–17 build;
    prompt 14 closes each milestone → G11.
 
