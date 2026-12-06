@@ -1,0 +1,163 @@
+# Tasks
+
+Stage: 7 — Workflow, Tasks and Specifications
+Scope: the complete task register for milestones M00–M15. Each task is uniquely identified and
+traceable to one milestone, one chapter, one or more requirement IDs and one acceptance
+criterion. `MILESTONE-ROADMAP.md` is the parent plan; this register is the working checklist.
+Tasks are executed by prompt `9_plan_implementation.md` (per-milestone plans that reference
+these IDs) and closed by prompt `14_Milestone Closure.md`.
+Blocked by: `BLK-001`, `BLK-002`, `BLK-003` where noted; see `docs/00-governance/BLOCKERS.md`.
+
+## 1. Task Register
+
+Legend: `Req.` = requirement IDs covered; `AC` = acceptance-criterion IDs of the owning
+milestone in `MILESTONE-ROADMAP.md`; `Dep.` = task dependencies within the register.
+Status vocabulary: `OPEN` / `IN PROGRESS` / `DONE` (git history is the change log; a task
+is DONE only when its milestone's Definition of Done is met).
+
+| ID | Milestone | Task | Req. | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| T00-001 | M00 | Repository scaffold (Next.js, TS, Tailwind, shadcn/ui) | — | OPEN |
+| T00-002 | M00 | Governance skeleton `docs/00-governance/` (6 docs) | — | OPEN |
+| T00-003 | M00 | CI pipeline shell (typecheck, lint, unit, build) | — | OPEN |
+| T01-001 | M01 | Platform DB client and config (`platform/db`, `platform/config`) | FR-AUTH-004 | OPEN |
+| T01-002 | M01 | Better Auth configuration (`platform/auth`) | FR-AUTH-001, 004 | OPEN |
+| T01-003 | M01 | Identity module: credentials, sessions, revocation | FR-AUTH-001–007 | OPEN |
+| T01-004 | M01 | Role matrix and `requireRole` guard | FR-AUTH-005 | OPEN |
+| T01-005 | M01 | Throttling and lockout via `login_attempts` | FR-AUTH-007 | OPEN |
+| T01-006 | M01 | Credential reset and change (incl. `must_change_credential`) | FR-AUTH-006 | OPEN |
+| T01-007 | M01 | Classes module: create, join code, enrollment, roster, rotate | FR-CLASS-001–007 | OPEN |
+| T01-008 | M01 | Admin account lifecycle (create/deactivate/reactivate, PIN reset) | FR-ADMIN-001, 002 | OPEN |
+| T01-009 | M01 | Sign-in screens (staff + student) | FR-AUTH-001, 002 | OPEN |
+| T01-010 | M01 | Class-join screen (`/gabung`) | FR-AUTH-003 | OPEN |
+| T01-011 | M01 | Seeds: teacher, admin, two students, one class | FR-CLASS-001 | OPEN |
+| T01-012 | M01 | Modal: login_attempts unique per identifier+window | FR-AUTH-007 | OPEN |
+| T02-001 | M02 | Learning module: module entity, sections, objectives | FR-LEARN-001, 002 | OPEN |
+| T02-002 | M02 | CP mapping service (`admin.upsertCpMapping`) | FR-ADMIN-003 | OPEN |
+| T02-003 | M02 | Teacher module authoring UI (draft/save/preview) | FR-LEARN-006 | OPEN |
+| T02-004 | M02 | Publication flow (publish → visible, chunk creation) | FR-LEARN-006 | OPEN |
+| T02-005 | M02 | Ordered module navigation + completion marking | FR-LEARN-005 | OPEN |
+| T02-006 | M02 | Module reading view with multimedia (SVG, formulas) | FR-LEARN-003 | OPEN |
+| T02-007 | M02 | Simulation embed and deep link (contract with M03) | FR-LEARN-004 | OPEN |
+| T02-008 | M02 | Assessment link on module (shared topic tag) | FR-LEARN-007 | OPEN |
+| T02-009 | M02 | RAG chunking at publication (`material_chunks`) | FR-AI-003 | OPEN |
+| T02-010 | M02 | Seed modules for six topics (provisional CP/TP rows) | FR-LEARN-001 | OPEN |
+| T03-001 | M03 | Engine core: `units.ts`, `tables.ts`, `types.ts` | FR-SIM-001 | OPEN |
+| T03-002 | M03 | Clamp and snapshot harness (`clamp.ts`, `snapshot.ts`) | FR-SIM-006 | OPEN |
+| T03-003 | M03 | `engine/resistor.ts` (ohm-law, color code) | FR-SIM-002 | OPEN |
+| T03-004 | M03 | `engine/circuit.ts` (series-parallel + Kirchhoff) | FR-SIM-004 | OPEN |
+| T03-005 | M03 | `engine/protection.ts` (MCB thermal/magnetic, fuse, ELCB) | FR-SIM-003 | OPEN |
+| T03-006 | M03 | `engine/cable.ts` (ampacity + voltage drop) | FR-SIM-005 | OPEN |
+| T03-007 | M03 | `engine/meter.ts` (multimeter modes + probe-error) | FR-SIM-008 | OPEN |
+| T03-008 | M03 | `engine/wiring.ts` (one/two-way + intermediate) | FR-SIM-009 | OPEN |
+| T03-009 | M03 | `engine/power.ts` (P/Q/S, kWh register, capacitor) | FR-SIM-010 | OPEN |
+| T03-010 | M03 | Simulation page shell (`/siswa/simulasi/[simId]`, RD-SIM-01) | FR-SIM-006 | OPEN |
+| T03-011 | M03 | Scene components (SVG, `role="img"`) | FR-SIM-002–005 | OPEN |
+| T03-012 | M03 | Controls + formula panel + mode switch + hazard overlay + chip | FR-SIM-006, FR-EXTRA-004 | OPEN |
+| T03-013 | M03 | Snapshot for `Tanya AI` (≤ 8 KB, OP-AI-04) | FR-SIM-007 | OPEN |
+| T03-014 | M03 | Catalog + `engineVersion` parity (OP-SIM-01, RD-SIM-01) | RD-SIM-01 | OPEN |
+| T03-015 | M03 | Hand-calculated fixtures for all 9 areas | FR-SIM-001 | OPEN |
+| T03-016 | M03 | Frame-budget trace instrumentation | NFR-PERF-002 | OPEN |
+| T03-017 | M03 | Engine import-boundary lint rule (engine/** self only) | FR-SIM-001 | OPEN |
+| T04-001 | M04 | Provider registry and adapters (interface + stub) | FR-AI-001, 002 | OPEN |
+| T04-002 | M04 | Prompt registry + versioning (`ai_prompts`) | FR-AI-012 | OPEN |
+| T04-003 | M04 | RAG retrieval (pgvector) + topic-tag filter | FR-AI-003 | OPEN |
+| T04-004 | M04 | Schema validation + sanitization | FR-AI-011 | OPEN |
+| T04-005 | M04 | Quota + rate limits per student/class | FR-AI-013 | OPEN |
+| T04-006 | M04 | Call log (`ai_calls`) with NFR-OBS-001 six fields | NFR-OBS-001 | OPEN |
+| T04-007 | M04 | Fallback path (FR-AI-014) | FR-AI-014 | OPEN |
+| T04-008 | M04 | Contract tests with stubbed adapter | FR-AI-001 | OPEN |
+| T05-001 | M05 | Assessment schema (assessments, questions, options) | FR-ASSESS-001–003 | OPEN |
+| T05-002 | M05 | Item authoring + diagnosis validation | FR-ASSESS-001, 002 | OPEN |
+| T05-003 | M05 | Publication to a class + scheduling | FR-ASSESS-004 | OPEN |
+| T05-004 | M05 | Attempt lifecycle (start, timeout, single active) | FR-ASSESS-005 | OPEN |
+| T05-005 | M05 | Submission idempotency + retake approval | FR-ASSESS-009 | OPEN |
+| T05-006 | M05 | Server-side deterministic scoring | FR-ASSESS-006 | OPEN |
+| T05-007 | M05 | Review pre/post close + key projection | FR-ASSESS-007, NFR-SEC-002 | OPEN |
+| T05-008 | M05 | Question bank filters + reuse | FR-ASSESS-008 | OPEN |
+| T05-009 | M05 | Per-item distribution view | FR-ASSESS-010 | OPEN |
+| T05-010 | M05 | Tamper test: no client-side score | NFR-DATA-001 | OPEN |
+| T06-001 | M06 | `evaluateAttempt` orchestration | FR-AI-004, 006 | OPEN |
+| T06-002 | M06 | Narrative composition + four components | FR-AI-005 | OPEN |
+| T06-003 | M06 | Remedial set proposal + approval + deep link | FR-AI-010 | OPEN |
+| T06-004 | M06 | Regeneration (owner, max 3×) | FR-AI-004 | OPEN |
+| T06-005 | M06 | Fallback (FR-AI-014) notice | FR-AI-014 | OPEN |
+| T07-001 | M07 | Tutor service + context assembly | FR-AI-007, 008 | OPEN |
+| T07-002 | M07 | Streaming route handler with CSRF/origin checks | FR-AI-007, AUTH-RBAC §8 | OPEN |
+| T07-003 | M07 | Guardrail `tutor-guarded@1` + refusal logging | FR-AI-009 | OPEN |
+| T07-004 | M07 | Floating panel UI (collapsible, incremental render) | FR-AI-007 | OPEN |
+| T07-005 | M07 | Snapshot handoff from a simulation | FR-SIM-007, FR-AI-008 | OPEN |
+| T07-006 | M07 | Session persistence (`chat_sessions`, `chat_messages`) | FR-AI-007 | OPEN |
+| T08-001 | M08 | Event logging (`learning_events`) | FR-ANALYTICS-003 | OPEN |
+| T08-002 | M08 | Student progress projection | FR-ANALYTICS-001 | OPEN |
+| T08-003 | M08 | Misconception heatmap | FR-ANALYTICS-002 | OPEN |
+| T08-004 | M08 | CSV export (class-scoped, header, one row per attempt) | FR-ANALYTICS-004 | OPEN |
+| T08-005 | M08 | Evaluation history view | FR-ANALYTICS-005 | OPEN |
+| T09-001 | M09 | Notes service + UI (`catatan`) | FR-EXTRA-001 | OPEN |
+| T09-002 | M09 | Flashcards service + review queue (`kartu`) | FR-EXTRA-002 | OPEN |
+| T09-003 | M09 | Badge engine + seeded definitions | FR-EXTRA-003 | OPEN |
+| T10-001 | M10 | Notification service (3 events, dedupe) | FR-NOTIF-001–003 | OPEN |
+| T10-002 | M10 | In-app list + read state + badge | FR-NOTIF-001 | OPEN |
+| T11-001 | M11 | LCP budget on school connection (Lighthouse p75) | NFR-PERF-001 | OPEN |
+| T11-002 | M11 | Frame-trace budget regression gate | NFR-PERF-002 | OPEN |
+| T11-003 | M11 | TTFB budget for tutor stream | NFR-PERF-003 | OPEN |
+| T11-004 | M11 | Secret scan in CI + network-response inspection | NFR-SEC-001 | OPEN |
+| T11-005 | M11 | Route-by-route server-side check review | NFR-SEC-002 | OPEN |
+| T11-006 | M11 | Call-log completeness query | NFR-OBS-001 | OPEN |
+| T11-007 | M11 | Central `AppError` → HTTP mapping audit | NFR-SEC-002 | OPEN |
+| T11-008 | M11 | Import-boundary lint rule for all modules | FR-SIM-001 | OPEN |
+| T12-001 | M12 | WCAG 2.1 AA audit (axe + manual) | NFR-A11Y-001 | OPEN |
+| T12-002 | M12 | Browser-matrix smoke (Chrome/Edge/Android ≥ 120) | NFR-COMPAT-001 | OPEN |
+| T12-003 | M12 | Security test suite (adversarial) | SECURITY-CHECKLIST | OPEN |
+| T12-004 | M12 | AI quality evaluation | AI-QUALITY-TEST | OPEN |
+| T12-005 | M12 | Simulation interaction test run | SIMULATION-TEST | OPEN |
+| T12-006 | M12 | Acceptance-criteria runbook | ACCEPTANCE-CRITERIA | OPEN |
+| T13-001 | M13 | Vercel + Neon dev/staging/prod environments | — | OPEN |
+| T13-002 | M13 | CI/CD promotion pipeline (drizzle-kit migrations) | — | OPEN |
+| T13-003 | M13 | Migration + seed pipeline on fresh branch | SEED-DATA-STRATEGY §5 | OPEN |
+| T13-004 | M13 | Ops docs: DEPLOYMENT, ENV, MIGRATION, BACKUP, MONITOR, RUNBOOK, INCIDENT | — | OPEN |
+| T13-005 | M13 | Backup/restore drill | — | OPEN |
+| T14-001 | M14 | Module content authorship (6 topics, `content/modules/`) | FR-LEARN-001 | OPEN |
+| T14-002 | M14 | Catalog + reference seeds (8 sims, `engine_version='1.0.0'`, prompts, badges, CP rows) | FR-SIM-001 | OPEN |
+| T14-003 | M14 | Curriculum validation pass (BLK-001 close) | FR-ADMIN-003 | OPEN |
+| T14-004 | M14 | Traceability script (markers, tags, links) | DOC-STD §8 | OPEN |
+| T15-001 | M15 | Success-metrics measurement run | SUCCESS-METRICS | OPEN |
+| T15-002 | M15 | Milestone closure reports (`docs/13-reports/`) | — | OPEN |
+| T15-003 | M15 | Final acceptance run + signoff | — | OPEN |
+| T15-004 | M15 | Thesis deliverable assembly | — | OPEN |
+
+## 2. Task Status Rules
+
+- A task is `IN PROGRESS` only while its milestone plan (prompt 9) is executing it.
+- A task becomes `DONE` only when its milestone's Definition of Done is met and the closure
+  report at G11 is signed; a passing implementation without the closure signoff is
+  `IN PROGRESS`.
+- Task IDs are stable: they are referenced by `PROGRESS.md`, `IMPLEMENTATION-LOG.md`, chapter
+  plans and test reports; renumbering is forbidden after a milestone plan is approved.
+- Deprecated tasks are marked `WITHDRAWN` with a one-line reason; the ID is never recycled.
+
+## 3. Requirement Coverage per Milestone
+
+| Milestone | Requirement groups fully covered | Notes |
+| :--- | :--- | :--- |
+| M01 | FR-AUTH-*, FR-CLASS-*, FR-ADMIN-001/002 | AUTH-RBAC.md §10 A-01..A-12 are the acceptance suite |
+| M02 | FR-LEARN-*, FR-ADMIN-003 | FR-LEARN-004 verified against M03 harness |
+| M03 | FR-SIM-*, FR-EXTRA-004 | 8 catalog rows + 2 extension modes |
+| M04 | FR-AI-001–003, 011–014 | Stub adapter; BLK-003 bounds production selection |
+| M05 | FR-ASSESS-* | Scoring deterministic on server (NFR-DATA-001) |
+| M06 | FR-AI-004–006, 010 | Needs M05 scored attempts |
+| M07 | FR-AI-007–009 | Snapshot from M03; guardrail on M05 attempt state |
+| M08 | FR-ANALYTICS-* | Reader-only; no writes into other modules |
+| M09 | FR-EXTRA-001–003 | Badges incl. ohm-law + wiring-safety |
+| M10 | FR-NOTIF-* | Exactly three events in v1 |
+| M11 | NFR-PERF-*, NFR-SEC-*, NFR-OBS-*, NFR-DATA-001 | Measured on staging |
+| M12 | NFR-A11Y-001, NFR-COMPAT-001 | Audit pass after M11 |
+| M13 | — | Ops readiness; no app code |
+| M14 | FR-LEARN-001, FR-ADMIN-003 (validation) | BLK-001/002 dependent |
+| M15 | — | Acceptance + thesis |
+
+---
+
+Status: DRAFT
+Owner: Research Student
+Last Updated: 2026-12-06

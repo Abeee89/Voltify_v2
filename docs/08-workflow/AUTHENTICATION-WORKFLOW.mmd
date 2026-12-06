@@ -1,0 +1,22 @@
+flowchart TD
+    A[Visitor] -->|masuk/| SI[Staff sign-in\nemail + password\nOP-AUTH-02]
+    A -->|siswa/masuk/| SS[Student sign-in\nusername/NISN + password or PIN\nOP-AUTH-01]
+    SISWA[Student] -->|gabung/| JC[Enter class code\nOP-CLASS-06]
+    JC -->|live code| EN[joinByCode\nenrollment row / class_enrollments]
+    JC -->|expired / duplicate| E1[Kode kelas sudah tidak berlaku\nCONFLICT]
+    SI -->|throttle 5-in-10min| LK[login_attempts\nlocked 10 minutes]
+    SI -->|valid pair| S1[Server session\n__Host-sid HttpOnly]
+    SS -->|valid pair| S1
+    S1 -->|request| MD{requireRole}
+    MD -->|no role for route| F403[FORBIDDEN]
+    MD -->|role ok| MF[module fn actor]
+    MF -->|session revoked| AUTH[REQUIRED]
+    S1 -->|sign out| SO[OP-AUTH-03\nrevoke sessions.revoked_at]
+    S1 -->|credential change| CC[OP-AUTH-06\nrevoke other sessions]
+    S1 -->|must_change_credential| MC[change credential page\nOP-AUTH-06 required]
+    SS -->|reset PIN| RP[OP-AUTH-05 single-use token\n15-minute expiry]
+    A -->|forgot password| FW[OP-AUTH-04\nalways accepted: true]
+%%
+%% Status: DRAFT
+%% Owner: Research Student
+%% Last Updated: 2026-12-06

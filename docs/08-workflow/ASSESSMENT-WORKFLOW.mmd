@@ -1,0 +1,22 @@
+flowchart TD
+    T[Teacher] --> QA[bank-soal authorItem\nFR-ASSESS-001]
+    QA -->|no topic/cognitive level| V1[VALIDATION_FAILED\nfield-level message]
+    QA -->|empty distractor diagnosis| V2[VALIDATION_FAILED\ncannot publish]
+    QA --> PUB[asesmen publish\nOP-ASSESS-05 idempotent]
+    PUB --> N[notify each enrolled student\nFR-NOTIF-002]
+    N --> S[Student opens attempt\nOP-ASSESS-08 within window]
+    S -->|open attempt exists| O1[returns open attempt\nFR-ASSESS-005]
+    S --> ST[assessment attempt\nserver-tracked start]
+    ST -->|time limit| TL[expiry by server clock]
+    ST --> ANS[answers\nstudent_answers rows]
+    ANS --> SUB[submitAttempt\nidempotency key 16-64 chars]
+    SUB --> SC[scoreAttempt\nserver-side deterministic\nFR-ASSESS-006]
+    SC --> R[assessment_results]
+    R --> RV[review pre-close:\nown selections only]
+    RV -->|after close| KEY[reveal keys +\nselected-option diagnoses\nFR-ASSESS-007]
+    R --> TB[teacher review\nper-item distribution\nFR-ASSESS-010]
+    R -->|teacher approval| RT[grantRetake\nFR-ASSESS-009]
+%%
+%% Status: DRAFT
+%% Owner: Research Student
+%% Last Updated: 2026-12-06

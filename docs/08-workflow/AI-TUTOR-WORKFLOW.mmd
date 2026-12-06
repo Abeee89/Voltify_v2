@@ -1,0 +1,26 @@
+flowchart TD
+    U[Student opens tutor panel\nfloating collapsible] --> Q{ask / Tanya AI}
+    Q -->|"Tanya AI tentang Simulasi Ini"| SNAP[toSnapshot\ninput + output <= 8 KB\nFR-SIM-007]
+    SNAP --> ASSEMBLE[Context assembly\nai-tutor/context.ts\nmodule id + simulation state + weak topics]
+    ASSEMBLE --> G{askTutor guardrail\nguardrail.ts}
+    G -->|open attempt| GUARDED[tutor-guarded-v1\nhint-only, refusal logged\nFR-AI-009]
+    G -->|no attempt| SOCRATIC[tutor-socratic-v1]
+    GUARDED --> RET[retrieveChunks\nRAG over material_chunks\ntopic tag + module filter]
+    SOCRATIC --> RET
+    RET -->|quotas| QC{checkQuota\nper student/class}
+    QC -->|exceeded| RL[RATE_LIMITED\nretry_after_seconds\nno provider call]
+    QC -->|ok| STREAM[streamTutorReply\nprovider registry\nFR-AI-001]
+    STREAM --> P1[Provider A]
+    STREAM --> P2[Provider B]
+    P1 -->|failure| FALLBACK[fallback path\nFR-AI-014 template-based]
+    P2 -->|failure| FALLBACK
+    STREAM --> VALIDATE[schema-validate + sanitize\nFR-AI-011]
+    VALIDATE -->|invalid| VF[discarded, never stored,\nfallback FR-AI-014]
+    VALIDATE -->|valid| RENDER[incremental render\npanel]
+    VALIDATE --> LOG[recordCall\nprovider, model, prompt version,\ntokens, latency NFR-OBS-001]
+    RENDER --> MSG[chat_messages append\nsession persisted]
+    SOCRATIC -->|answer request| ANS[grounded in approved\nmaterial only]
+%%
+%% Status: DRAFT
+%% Owner: Research Student
+%% Last Updated: 2026-12-06

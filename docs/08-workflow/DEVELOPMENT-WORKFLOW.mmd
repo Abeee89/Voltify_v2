@@ -1,0 +1,22 @@
+flowchart LR
+    A[AGENTS.md\nrules] --> B[Prompt <br/>1-17] --> C[Gate\nG1-G11]
+    C -->|approved| D{Milestone\nM00-M15}
+    D --> E[Per-milestone plan\nprompt 9\nG10]
+    E -->|approved| F[Build chapter\nprompt 10-17]
+    F --> G[Tests\nunit + integration + e2e]
+    G -->|fail| F
+    G -->|pass| H[Code review\nprompt 12]
+    H -->|reject| F
+    H -->|accept| I[Doc update\nprompt 13]
+    I --> J[Closure report\nprompt 14\nG11]
+    J --> K[Next milestone\nor done]
+    C -->|rejected| L[Re-plan\nreturn to DRAFT]
+    L --> B
+    
+D -->|SCHEMA| M["AZUL schema<br/>source of truth"]
+M --> N[drizzle-kit\npush / generate]
+N --> O[(Neon dev)]
+%%
+%% Status: DRAFT
+%% Owner: Research Student
+%% Last Updated: 2026-12-06

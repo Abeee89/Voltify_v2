@@ -1,0 +1,27 @@
+flowchart TD
+    U[Visitor / Student / Teacher / Admin] -->|HTTPS| W[Next.js App Router]
+    W --> M{Session cookie\npresent?}
+    M -->|no| SI[Sign-in screens\nmasuk / siswa/masuk]
+    M -->|yes| R{requireRole\nguard}
+    R -->|admin| DA[Admin shell]
+    R -->|teacher| DT[Teacher shell]
+    R -->|student| DS[Student shell]
+    DA --> AR[/api/v1/*/]
+    DT --> TR[/api/v1/*/]
+    DS --> SR[/api/v1/*/]
+    AR --> GW[App Router handlers\nZod parse]
+    TR --> GW
+    SR --> GW
+    GW --> MOD[Module functions\nactor context + ownership predicate]
+    MOD --> DB[(Neon PostgreSQL\nDrizzle schema)]
+    GW --> ENG[simulation/engine\npure compute]
+    GW --> AI[ai-core layer\nprovider registry]
+    AI --> P1[Provider A]
+    AI --> P2[Provider B]
+    ENG -.->|snapshot <= 8 KB| AI
+    MOD -.->|events| LOG[learning_events\nanalytics]
+    DB -.->|migrations| MIG[drizzle-kit]
+%%
+%% Status: DRAFT
+%% Owner: Research Student
+%% Last Updated: 2026-12-06

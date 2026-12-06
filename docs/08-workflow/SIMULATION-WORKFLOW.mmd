@@ -1,0 +1,18 @@
+flowchart TD
+    S[Student] -->|open /siswa/simulasi/simId| RD[RD-SIM-01\nenabled + enrolled module]
+    RD -->|disabled / not enrolled| N4[404]
+    RD --> ENG["compute<Sim>\nengine/resistor | circuit | power | meter | cable | protection | wiring"]
+    ENG -->|identical input| OUT[identical output\ndeterministic]
+    OUT --> FORM[FormulaPanel\ntrace rows from result]
+    OUT --> SCENE[SVG scene\nframe budget <= 16ms p95\nNFR-PERF-002]
+    OUT --> CTRL[ParameterControl\nkeyboard operable\nclampParams]
+    CTRL -->|beyond bound| CL[clamp warning\nclamped-name list]
+    CTRL -->|hazard mode| HZ[HazardOverlay\nburnout / trip / overheat\nannounced once]
+    ENG --> VER[engineVersion\nOP-SIM-01 rejects mismatch]
+    OUT --> TUT[toSnapshot <= 8 KB\nfor Tanya AI]
+    TUT --> AI[Tutor panel\nFR-SIM-007]
+    OUT --> EV[recordEvent\nsimulation interactions\nFR-ANALYTICS-003]
+%%
+%% Status: DRAFT
+%% Owner: Research Student
+%% Last Updated: 2026-12-06

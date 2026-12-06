@@ -1,0 +1,21 @@
+flowchart TD
+    SUB[submitAttempt\ndeterministic score] --> R[assessment_results\nauthored distractor diagnosis]
+    R -->|wrong answers present| REQ[OP-AI-01 requestEvaluation]
+    REQ -->|regenerate| RG[owning teacher only\nmax 3 per attempt]
+    REQ --> EVAL[evaluateAttempt\nai-feedback/service.ts]
+    EVAL -->|score + every chosen\nwrong-option diagnosis| GEN[generateFeedback\nai-core]
+    GEN -->|prompt diagnostic-feedback@1| P1[Provider A]
+    GEN -->|provider failure| FB[template-based feedback\nmarked without AI FR-AI-014]
+    P1 --> VAL[schema-validate + sanitize\nnarrative + weak topics\nFR-AI-011]
+    VAL -->|invalid schema| VF[discard, never persisted,\ntrigger fallback]
+    VAL -->|valid| PERSIST[ai_evaluations row\nFR-AI-006 traceable to attempt]
+    PERSIST --> NOTIFY[notifyFeedbackReady\nFR-NOTIF-001]
+    PERSIST --> REMED[proposeRemedialSet\nweakest topic 2-3 items]
+    REMED --> APPR[approveRemedialSet\nteacher review]
+    APPR -->|approved| DL[deep link to remedial micro-quiz\nFR-AI-010]
+    PERSIST --> HIST[revisit history\nFR-ANALYTICS-005]
+    HIST --> REPRO[reproduces narrative + tweaks\nunchanged]
+%%
+%% Status: DRAFT
+%% Owner: Research Student
+%% Last Updated: 2026-12-06

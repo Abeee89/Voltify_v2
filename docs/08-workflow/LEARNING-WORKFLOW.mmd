@@ -1,0 +1,21 @@
+flowchart TD
+    S[Student /siswa] --> D[Dashboard\nprogress summary]
+    D --> ML[modul list\nlistModulesForStudent]
+    ML -->|enrolled + published| M[modul/moduleId\nmodule reading view]
+    M --> SEC[section navigation\nmark complete FR-LEARN-005]
+    SEC -->|last section| C[module complete\nonce, enables next]
+    M -->|embedded simulation| SM[simulasi component\nFR-LEARN-004]
+    M -->|assessment link| AS[asesmen/assessmentId\nFR-LEARN-007]
+    D -->|notes| NT[catatan saveNote\nprivate per student]
+    D -->|flashcards| FC[kartu createFlashcard\nreview queue]
+    M -->|progress events| EV[recordEvent\nlearning_events]
+    T[Teacher /guru] --> TA[modul authoring\nsaveModule draft]
+    TA -->|publish| PU[publishModule\nOP-LEARN-06]
+    PU --> VIS[visible to enrolled students\nnext page load]
+    PU --> CHU[chunking at publication\nmaterial_chunks for RAG]
+    X[Admin] --> CM[cp_mappings\nupsertCpMapping FR-ADMIN-003]
+    CM -->|validated reference| CP[module CP row\nREQUIRING SCHOOL VALIDATION until BLK-001]
+%%
+%% Status: DRAFT
+%% Owner: Research Student
+%% Last Updated: 2026-12-06

@@ -12,8 +12,8 @@ creates it.
 | 0 | Initialization | `.gitignore`, `docs/00-governance/` (6 documents), `AGENTS.md`, `docs/` skeleton | APPROVED — 2026-12-05 |
 | 1 | Discovery | `docs/01-discovery/` (9 documents) | APPROVED — 2026-12-05 |
 | 2 | Specification | `docs/02-architecture/` (6 documents + 9 ADRs, G2 approved), `docs/03-data/` (8 documents, G3 approved), `docs/04-api/` (5 documents, G4 approved), `docs/11-quality/SECURITY-CHECKLIST.md` (G4 approved), `docs/05-ux/` (8 documents, G5 approved), `docs/06-ai/` (11 documents, G6 approved), `docs/07-simulation/` (5 documents, G7 approved) | APPROVED — G2, G3, G4, G5, G6 and G7 approved 2026-12-05 |
-| 3 | Planning | none | NOT STARTED — prompt 7 |
-| 4 | Approval | seven of eleven gates closed (G1, G2, G3, G4, G5, G6, G7); G8 is next (§2) | IN PROGRESS |
+| 3 | Planning | `docs/08-workflow/` (8 diagrams), `docs/09-specifications/` (4 templates), `docs/10-tasks/` (5 documents) | IN PROGRESS — artifacts drafted, gate G8 raised and open |
+| 4 | Approval | seven of eleven gates closed (G1, G2, G3, G4, G5, G6, G7); G8 raised and open (§2) | IN PROGRESS |
 | 5 | Implementation | none | NOT STARTED — blocked on final planning approval |
 | 6 | Testing | none | NOT STARTED |
 | 7 | Code Review | none | NOT STARTED |
@@ -32,9 +32,10 @@ creates it.
 | UX and UI | Do the sitemap, the flows, the wireframes, the design system and the accessibility contract describe the interface we will build? | `docs/05-ux/` | CLOSED — approved 2026-12-05 |
 | AI and Simulation | Do the AI architecture, provider strategy, tutor, feedback, RAG, prompts, guardrails, evaluation and cost plans describe the AI we will build? | `docs/06-ai/` | CLOSED — approved 2026-12-05 |
 | Simulation | Do the engine, UI standard, validation plan and module inventory describe the simulations we will build? | `docs/07-simulation/` | CLOSED — approved 2026-12-05 |
+| Complete planning review | Do the workflow diagrams, the specification templates and the M00–M15 milestone plan describe what we will build and in what order? | `docs/10-tasks/MILESTONE-ROADMAP.md` | OPEN — raised 2026-12-06, awaiting human decision |
 | Final Planning | Are quality, deployment and milestone plans sufficient to start implementation? | `docs/11-quality/`, `docs/12-deployment/` | OPEN — not yet raised by prompt `8` |
 
-Per-prompt gates G7–G8, G10 and G11 follow the same scheme and are enumerated in
+Per-prompt gates G8, G10 and G11 follow the same scheme and are enumerated in
 `GOVERNANCE.md` §4.
 
 ## 3. Artifacts Present
@@ -53,7 +54,10 @@ Per-prompt gates G7–G8, G10 and G11 follow the same scheme and are enumerated 
 | `docs/11-quality/` | quality | 1 of 8 planned | APPROVED |
 | `docs/06-ai/` | AI and simulation | 11 | APPROVED |
 | `docs/07-simulation/` | simulation | 5 | APPROVED |
-| `docs/08-workflow/` … `docs/10-tasks/`, `docs/12-deployment/`, `docs/13-reports/` | later stages | 0 | Empty |
+| `docs/08-workflow/` | workflow diagrams | 8 | DRAFT — gate G8 open |
+| `docs/09-specifications/` | specification templates | 4 | DRAFT — gate G8 open |
+| `docs/10-tasks/` | task planning | 5 | DRAFT — gate G8 open |
+| `docs/12-deployment/`, `docs/13-reports/` | later stages | 0 | Empty |
 
 ## 4. Blockers
 
@@ -64,12 +68,13 @@ dimension is fixed by the provider decision rather than guessed. None of the thr
 `docs/04-api/`: `BLK-003` bounds provider selection only, and the endpoint contracts already
 express a provider failure as `AI_UNAVAILABLE` regardless of which provider is chosen.
 
-Gate G7 is closed: the simulation planning documents were approved 2026-12-05. The simulation
-subsystem is fully specified — pure engine, harness, UI standard, validation plan and module
-inventory — covering all nine areas of prompt `6B`, with `BLK-001` standards verification recorded
-in each document. The next action is prompt `7_Workflow, Task & Specification Planning.md`
-(milestone and task planning, raising gate G8); no simulation code starts before G7 closed, and no
-implementation code of any kind starts before final planning approval (G9).
+Gate G8 is raised: prompt `7_Workflow, Task & Specification Planning.md` has produced the
+workflow diagrams (system, authentication, learning, assessment, AI tutor, AI feedback,
+simulation and development), the four specification templates, and the task-planning set —
+`MILESTONE-ROADMAP.md` (M00–M15), `TASKS.md`, `PROGRESS.md`, `BLOCKERS.md` and
+`IMPLEMENTATION-LOG.md` in `docs/10-tasks/`. Approving G8 is the human decision this stage
+stops for. The next action after approval is prompt `8_Quality & Deployment Planning.md`
+(raising gate G9); no implementation of any kind starts before final planning approval (G9).
 
 ---
 
