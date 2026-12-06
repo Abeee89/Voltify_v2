@@ -11,7 +11,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 
 | Milestone | Status | Next action | Blocked by |
 | :--- | :--- | :--- | :--- |
-| M00 | NOT STARTED | prompt 9 plan after G9 | G9 |
+| M00 | NOT STARTED | plan approved — G10 open; implement after approval | G10 (M00) |
 | M01 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M02 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M03 | NOT STARTED | prompt 9 plan after G9 | G9 |
@@ -34,20 +34,20 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | :--- | :--- | :--- |
 | G1–G8 | CLOSED | approved docs of stages 0–7 (see `PROJECT-STATUS.md` §2); G8 approved 2026-12-06 |
 | G9 | CLOSED — approved 2026-12-06 | `docs/11-quality/`, `docs/12-deployment/` (prompt 8) |
-| G10 | NOT YET RAISED | per-milestone plans (prompt 9) |
+| G10 (M00) | OPEN — raised 2026-12-06, awaiting human decision | `docs/10-tasks/milestones/M00/` (prompt 9) |
 | G11 | NOT YET RAISED | `docs/13-reports/` closure reports (prompt 14) |
 
 ## 3. Current Position
 
-Prompt `8_Quality & Deployment Planning.md` closed G9: the quality plan and the deployment
-plan were approved 2026-12-06 (`PROJECT-STATUS.md` §2). No milestone starts before its own
-G10 plan approval. The first milestone to plan is M00 (prompt `9_plan_implementation.md`),
-and the first to implement after its G10 approval is M00.
+Prompt `8_Quality & Deployment Planning.md` closed G9 (2026-12-06). Prompt
+`9_plan_implementation.md` has raised G10 for M00: the seven-document plan set in
+`docs/10-tasks/milestones/M00/` awaits the human decision. No milestone starts before its own
+G10 plan approval; the first to implement after approval is M00.
 
 ## 4. Next Actions
 
-1. Run prompt `9_plan_implementation.md` for M00 → G10; then prompts 10–17 build; prompt 14
-   closes each milestone → G11.
+1. Await the human decision on G10 (M00); then run the build prompts (10–17) for M00 and
+   close it with prompt 14 → G11. Then plan M01 (prompt 9) → G10.
 
 ---
 
