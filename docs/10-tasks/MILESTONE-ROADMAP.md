@@ -454,6 +454,6 @@ M03 engine milestone, because the tutor handoff only needs the engine snapshot c
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-06
