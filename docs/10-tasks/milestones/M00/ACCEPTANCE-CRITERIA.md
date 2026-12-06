@@ -35,6 +35,6 @@ appears it is added to `RISKS-AND-BLOCKERS.md` §2 before closure.
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-06

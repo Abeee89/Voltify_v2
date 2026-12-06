@@ -38,6 +38,6 @@ entry and exit. Chapters follow `MILESTONE-ROADMAP.md` §3 and the physical layo
 
 ---
 
-Status: DRAFT
+Status: APPROVED
 Owner: Research Student
 Last Updated: 2026-12-06
