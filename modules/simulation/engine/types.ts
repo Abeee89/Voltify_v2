@@ -290,8 +290,10 @@ export interface CapacitorPoint {
 
 export interface CapacitorResult extends SimFlags {
   tau: number; // s
-  /** Time to 63.2 % (charge) or 36.8 % (discharge), i.e. tau. */
+  /** Time to 63.2 % (charge) / 36.8 % (discharge), i.e. tau. */
   tauTime: number; // s
+  /** Closed-form Vc at t = tau: V0*0.6321 (charge) / V0*0.3679 (discharge). */
+  vcAtTau: number; // V
   curve: CapacitorPoint[];
   trace: TraceRow[];
 }

@@ -6,7 +6,11 @@
 // thermal-curve delays and the 5x magnetic multiple match the MCB type B
 // characteristic and are adjusted after teacher verification.
 
-import { ELCB_THRESHOLD_MA, MAGNETIC_TRIP_MULTIPLE, THERMAL_CURVE } from './tables.ts';
+import {
+  ELCB_THRESHOLD_MA,
+  MAGNETIC_TRIP_MULTIPLE,
+  THERMAL_CURVE,
+} from './tables.ts';
 import {
   EngineDomainError,
   NO_FLAGS,
@@ -48,16 +52,19 @@ export function computeProtection(input: ProtectionInput): ProtectionResult {
 
   // Current multiplier: loadState selects the deterministic scenario point;
   // loadMultiplier nudges it (0 = off, 1 = rated, ≥1 rises into the curve).
-  const base = LOAD_MULTIPLIER[input.loadState];
-  const multiplier = Math.max(0, base * input.loadMultiplier);
+  const multiplier = Math.max(0, LOAD_MULTIPLIER[input.loadState] * input.loadMultiplier);
 
   let tripState: ProtectionResult['tripState'] = 'closed';
   let tripType: ProtectionResult['tripType'] = 'none';
   let tripDelay = 0;
-  const tripped = input.reset ? false : multiplier >= 1.13;
+
+  // ELCB trips at ≥ 30 mA leakage regardless of the load current.
+  const elcbTripped = input.leakageMa >= ELCB_THRESHOLD_MA;
+  const overloadTripped = multiplier >= 1.13;
+  const tripped = !input.reset && (elcbTripped || overloadTripped);
 
   if (tripped) {
-    if (input.leakageMa >= ELCB_THRESHOLD_MA) {
+    if (elcbTripped) {
       tripState = 'tripped';
       tripType = 'elcb';
     } else if (multiplier >= MAGNETIC_TRIP_MULTIPLE) {
@@ -71,9 +78,6 @@ export function computeProtection(input: ProtectionInput): ProtectionResult {
     }
   }
 
-  // Delay monotonicity: higher overload → shorter delay (curve table).
-  const delayAutomaton = tripType === 'thermal' ? tripDelay : tripType === 'none' ? 0 : 0;
-
   return {
     ...NO_FLAGS,
     tripped: tripState === 'tripped',
@@ -83,7 +87,7 @@ export function computeProtection(input: ProtectionInput): ProtectionResult {
     tripDelay,
     tripCount: 1, // single-event simulation; counter retained by the page across resets
     trace: [
-      { id: 'F-PRO-THERM', formula: 't_th = f(I/I_n)', substitution: `I/I_n = ${multiplier.toFixed(2)}`, value: delayAutomaton, unit: 's' },
+      { id: 'F-PRO-THERM', formula: 't_th = f(I/I_n)', substitution: `I/I_n = ${multiplier.toFixed(2)}`, value: tripType === 'thermal' ? tripDelay : 0, unit: 's' },
       { id: 'F-PRO-MAG', formula: 'Trip jika I ≥ 5·I_n', substitution: `5·${input.ratedCurrent} = ${MAGNETIC_TRIP_MULTIPLE * input.ratedCurrent} A`, value: multiplier, unit: 'A' },
       { id: 'F-PRO-ELCB', formula: 'Trip jika bocor ≥ 30 mA', substitution: `bocor = ${input.leakageMa} mA`, value: input.leakageMa, unit: 'mA' },
     ],

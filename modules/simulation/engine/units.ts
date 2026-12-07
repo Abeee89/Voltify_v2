@@ -54,8 +54,8 @@ const TIERS: Record<Quantity, UnitDef[]> = {
   ],
   frequency: [{ symbol: 'Hz', prefix: 0, max: Infinity }],
   capacitance: [
-    { symbol: 'nF', prefix: -9, max: 0.000_999 },
-    { symbol: 'µF', prefix: -6, max: 0.999 },
+    { symbol: 'nF', prefix: -9, max: 0.000_000_999 },
+    { symbol: 'µF', prefix: -6, max: 0.000_999 },
     { symbol: 'mF', prefix: -3, max: Infinity },
   ],
   reactivePower: [

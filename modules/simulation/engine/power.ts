@@ -31,6 +31,22 @@ export function computePower(input: PowerInput): PowerResult {
   const reactivePower = apparentPower * sinPhi; // Q = V·I·sinφ (F-POW-Q)
   const kwh = activePower * input.hoursSteps / 1000; // E = P·t (F-POW-KWH)
 
+
+  return {
+    ...NO_FLAGS,
+    activePower,
+    reactivePower,
+    apparentPower,
+    cosPhi,
+    kwh,
+    trace: [
+      { id: 'F-POW-S', formula: 'S = V · I', substitution: `${input.voltage} · ${input.current}`, value: apparentPower, unit: 'VA' },
+      { id: 'F-POW-P', formula: 'P = V · I · cos φ', substitution: `${input.voltage} · ${input.current} · ${cosPhi}`, value: activePower, unit: 'W' },
+      { id: 'F-POW-Q', formula: 'Q = V · I · sin φ', substitution: `${input.voltage} · ${input.current} · ${sinPhi}`, value: reactivePower, unit: 'var' },
+      { id: 'F-POW-TRI', formula: 'S² = P² + Q²', substitution: `${apparentPower.toPrecision(4)}² = ${activePower.toPrecision(4)}² + ${reactivePower.toPrecision(4)}²`, value: Math.abs(apparentPower ** 2 - (activePower ** 2 + reactivePower ** 2)), unit: 'VA²' },
+      { id: 'F-POW-KWH', formula: 'E = P · t (t = jam)', substitution: `${activePower.toPrecision(4)} · ${input.hoursSteps} h`, value: kwh, unit: 'kWh' },
+    ],
+  };
 }
 
 // --- Capacitor charge/discharge (FR-SIM-010 §4.9 extension) ---------------
@@ -59,14 +75,19 @@ export function computeCapacitor(input: CapacitorInput): CapacitorResult {
     curve.push({ t: Math.round(t * 1e9) / 1e9, vc: Math.round(vc * 1e6) / 1e6 });
   }
 
+  const vcAtTau = input.mode === 'charge'
+    ? input.voltage0 * (1 - Math.exp(-1)) // Vc(τ) = 63,2 % · V₀
+    : input.voltage0 * Math.exp(-1); // Vc(τ) = 36,8 % · V₀
+
   return {
     ...NO_FLAGS,
     tau,
     tauTime: tau, // time to 63.2 % / 36.8 % equals τ by definition
+    vcAtTau: Math.round(vcAtTau * 1e6) / 1e6,
     curve,
     trace: [
       { id: 'F-CAP-TAU', formula: 'τ = R · C', substitution: `${input.resistance} · ${input.capacitance} µF`, value: tau, unit: 's' },
-      { id: input.mode === 'charge' ? 'F-CAP-CHG' : 'F-CAP-DIS', formula: input.mode === 'charge' ? 'Vc(t) = V₀(1 − e^(−t/τ))' : 'Vc(t) = V₀·e^(−t/τ)', substitution: `V₀ = ${input.voltage0} V, τ = ${tau} s`, value: tauTime, unit: 's' },
+      { id: input.mode === 'charge' ? 'F-CAP-CHG' : 'F-CAP-DIS', formula: input.mode === 'charge' ? 'Vc(t) = V₀(1 − e^(−t/τ))' : 'Vc(t) = V₀·e^(−t/τ)', substitution: `V₀ = ${input.voltage0} V, τ = ${tau} s`, value: tau, unit: 's' },
     ],
   };
 }
