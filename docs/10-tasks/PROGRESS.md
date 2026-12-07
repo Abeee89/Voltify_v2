@@ -14,7 +14,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | M00 | NOT STARTED | plan approved — G10 open; implement after approval | G10 (M00) |
 | M01 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M02 | NOT STARTED | prompt 9 plan after G9 | G9 |
-| M03 | NOT STARTED | prompt 9 plan after G9 | G9 |
+| M03 | IN PROGRESS | implementation finished at C03-01..C03-02; UI chapters C03-03..C03-05 blocked on M00 scaffold — G4 signoff | M00 C00-01 scaffold (no `app/`, no `package.json`) |
 | M04 | NOT STARTED | prompt 9 plan after G9 | G9; `BLK-003` for production provider |
 | M05 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M06 | NOT STARTED | prompt 9 plan after G9 | G9; `BLK-002` for corpus |
@@ -44,13 +44,27 @@ Prompt `8_Quality & Deployment Planning.md` closed G9 (2026-12-06). Prompt
 `docs/10-tasks/milestones/M00/` awaits the human decision. No milestone starts before its own
 G10 plan approval; the first to implement after approval is M00.
 
+**M03 (Simulation Engine)**: implemented out of order in the build sessions of 2026-12-07:
+engine core and harness (C03-01), all eight engines plus the two extension modes
+(C03-02), public entry `modules/simulation/index.ts`, and the test suite
+(`tests/unit/engine/`, 13 files, 81 tests green — fixtures, determinism, domain sweep,
+snapshot size, catalog parity, import boundary). The simulation UI chapters (C03-03..C03-05:
+page shell, scene components, controls, formula panel, modes, hazard overlay, version chip,
+`recordAttempt`) are BLOCKED: the repository has no Next.js scaffold (`app/`, `package.json`
+are absent; M00 C00-01 pending), so no page-level integration or e2e test can run. M03 stays
+IN PROGRESS until the scaffold exists or the human decides to close the engine chapter with
+G4 signoff on the engine + harness deliverable.
+
 ## 4. Next Actions
 
 1. Await the human decision on G10 (M00); then run the build prompts (10–17) for M00 and
    close it with prompt 14 → G11. Then plan M01 (prompt 9) → G10.
+2. M03: decide G4 — sign off the engine + harness deliverable (engine chapters complete,
+   UI chapters blocked on the M00 scaffold), or defer until C00-01 provides `app/` and
+   `package.json` so C03-03..C03-05 can run.
 
 ---
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-06
+Last Updated: 2026-12-07

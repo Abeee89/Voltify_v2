@@ -32,12 +32,13 @@ test('U-308 §4.4 Probe error: current measured in parallel → same fuse failur
   assert.equal(r.reading, null);
 });
 
-test('U-308 §4.4 Safe mode: probe error in safe mode shows the correct reading', () => {
-  // Safe-mode gating is a rendering concern (SIMULATION-UI-STANDARD.md §5);
-  // the engine always computes the true reading when the fuse is intact.
-  const r = computeMeter({ mode: 'vdc', rangeIndex: 1, measured: 3.3, probeError: 'none' });
-  assert.equal(r.reading, 3.3);
-  assert.equal(r.fuseBlown, false);
+test('U-308 §4.4 Safe mode: probe error in safe mode still models the fuse', () => {
+  // FR-SIM-008: measuring voltage in Ω mode produces the meter-fuse failure.
+  // Safe-mode gating is a rendering concern (SIMULATION-UI-STANDARD.md §5)
+  // — the engine always models the fuse; the UI hides the overlay in Mode aman.
+  const r = computeMeter({ mode: 'ohm', rangeIndex: 0, measured: 9, probeError: 'voltage_in_ohm' });
+  assert.equal(r.fuseBlown, true);
+  assert.equal(r.reading, null);
 });
 
 test('U-308 milliampere mode reads sub-ampere currents', () => {
