@@ -61,10 +61,7 @@ Per-prompt gates G10 and G11 follow the same scheme and are enumerated in
 | `docs/13-reports/` | reports | 0 | Empty |
 | `modules/simulation/` | engine, harness, index | 11 source files | implemented 2026-12-07 |
 | `tests/unit/engine/` | engine unit tests | 13 files / 81 tests | green — 2026-12-07 |
-
-## 4. Blockers
-
-`BLK-001`, `BLK-002` and `BLK-003` are open; see `BLOCKERS.md`. The schema encodes all three as
+| Gate at exit | G4 — roadmap §6 says G2, superseded per plan decision (TASKS.md §M03) | SIGNED OFF 2026-12-07 — engine + harness chapters accepted; UI chapters C03-03..C03-05 deferred to the M00 scaffold |
 data rather than assumptions: CP rows carry a provisional validation status until the school
 confirms them, the retrieval corpus stays limited to platform-authored content, and the embedding
 dimension is fixed by the provider decision rather than guessed. None of the three blocks
@@ -93,11 +90,13 @@ decision; no implementation starts before it.
 | `OP-SIM-01` / `RD-SIM-01` integration | BLOCKED — `learning`/`classes` modules and the catalog table do not exist yet (M01/M02) |
 | e2e (drag, formula panel, mode switch) and frame trace | BLOCKED — needs Playwright scaffold + Android emulation |
 | 8 SIMULATION-SPEC instances | DONE — `docs/09-specifications/SIMULATION-SPEC-*.md` (DRAFT, BLK-001 markers) |
-| Gate at exit | G4 — roadmap §6 says G2, superseded per plan decision (TASKS.md §M03); awaiting human signoff |
+| Gate at exit | G4 — roadmap §6 says G2, superseded per plan decision (TASKS.md §M03) | SIGNED OFF 2026-12-07 — engine + harness chapters accepted; UI chapters C03-03..C03-05 deferred to the M00 scaffold |
 
-Engine deliverable state: fully implemented and green. Milestone cannot be marked complete
-while any requirement of its DoD (`modules/simulation/` UI chapter C03-03..C03-05, e2e, frame
-trace) is blocked; those chapters move with the M00 scaffold decision.
+Engine deliverable state: fully implemented and green. The engine and harness chapters
+(C03-01..C03-02) are accepted at G4 — human signoff 2026-12-07. The simulation UI chapters
+(C03-03..C03-05: page shell, scenes, controls, formula panel, modes, hazard overlay, version
+chip, `OP-SIM-01`/`RD-SIM-01` integration, e2e and frame trace) remain OPEN and move with the
+M00 scaffold decision; they are tracked in `TASKS.md` as BLOCKED.
 
 ---
 

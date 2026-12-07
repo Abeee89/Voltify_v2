@@ -51,13 +51,13 @@ is DONE only when its milestone's Definition of Done is met).
 | T03-007 | M03 | `engine/meter.ts` (multimeter modes + probe-error) | FR-SIM-008 | DONE |
 | T03-008 | M03 | `engine/wiring.ts` (one/two-way + intermediate) | FR-SIM-009 | DONE |
 | T03-009 | M03 | `engine/power.ts` (P/Q/S, kWh register, capacitor) | FR-SIM-010 | DONE |
-| T03-010 | M03 | Simulation page shell (`/siswa/simulasi/[simId]`, RD-SIM-01) | FR-SIM-006 | BLOCKED — no Next.js scaffold (`app/`, `package.json` absent; M00 C00-01 pending) |
-| T03-011 | M03 | Scene components (SVG, `role="img"`) | FR-SIM-002–005 | BLOCKED — no scaffold |
-| T03-012 | M03 | Controls + formula panel + mode switch + hazard overlay + chip | FR-SIM-006, FR-EXTRA-004 | BLOCKED — no scaffold |
+| T03-010 | M03 | Simulation page shell (`/siswa/simulasi/[simId]`, RD-SIM-01) | FR-SIM-006 | BLOCKED — no Next.js scaffold (`app/`, `package.json` absent; M00 C00-01 pending); deferred at G4 2026-12-07 |
+| T03-011 | M03 | Scene components (SVG, `role="img"`) | FR-SIM-002–005 | BLOCKED — no scaffold (deferred at G4 2026-12-07) |
+| T03-012 | M03 | Controls + formula panel + mode switch + hazard overlay + chip | FR-SIM-006, FR-EXTRA-004 | BLOCKED — no scaffold (deferred at G4 2026-12-07) |
 | T03-013 | M03 | Snapshot for `Tanya AI` (≤ 8 KB, OP-AI-04) | FR-SIM-007 | DONE |
-| T03-014 | M03 | Catalog + `engineVersion` parity (OP-SIM-01, RD-SIM-01) | RD-SIM-01 | PARTIAL — engine-side parity covered by `tests/unit/engine/snapshot.test.ts` I-301/I-302; page-level guard BLOCKED on scaffold |
+| T03-014 | M03 | Catalog + `engineVersion` parity (OP-SIM-01, RD-SIM-01) | RD-SIM-01 | PARTIAL — engine-side parity covered by `tests/unit/engine/snapshot.test.ts` I-301/I-302; page-level guard BLOCKED on scaffold (deferred at G4 2026-12-07) |
 | T03-015 | M03 | Hand-calculated fixtures for all 9 areas | FR-SIM-001 | DONE |
-| T03-016 | M03 | Frame-budget trace instrumentation | NFR-PERF-002 | BLOCKED — needs Playwright + Android emulation, no scaffold |
+| T03-016 | M03 | Frame-budget trace instrumentation | NFR-PERF-002 | BLOCKED — needs Playwright + Android emulation, no scaffold (deferred at G4 2026-12-07) |
 | T03-017 | M03 | Engine import-boundary lint rule (engine/** self only) | FR-SIM-001 | DONE |
 | T04-001 | M04 | Provider registry and adapters (interface + stub) | FR-AI-001, 002 | OPEN |
 | T04-002 | M04 | Prompt registry + versioning (`ai_prompts`) | FR-AI-012 | OPEN |
