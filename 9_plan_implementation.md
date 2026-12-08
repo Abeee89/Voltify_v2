@@ -4,7 +4,7 @@ Act as a Senior Technical Lead.
 
 TASK:
 
-Prepare the implementation plan for milestone \[MILESTONE\_M07].
+Prepare the implementation plan for milestone \[MILESTONE\_M08].
 
 
 
@@ -24,7 +24,7 @@ READ:
 
 TARGET:
 
-\[MILESTONE\_07]
+\[MILESTONE\_08]
 
 
 
@@ -32,7 +32,7 @@ CREATE:
 
 
 
-docs/10-tasks/milestones/\[MILESTONE\_07]/
+docs/10-tasks/milestones/\[MILESTONE\_08]/
 
 
 
