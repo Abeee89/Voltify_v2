@@ -93,6 +93,7 @@ is DONE only when its milestone's Definition of Done is met).
 | T08-003 | M08 | Misconception heatmap | FR-ANALYTICS-002 | OPEN |
 | T08-004 | M08 | CSV export (class-scoped, header, one row per attempt) | FR-ANALYTICS-004 | OPEN |
 | T08-005 | M08 | Evaluation history view | FR-ANALYTICS-005 | OPEN |
+| T08-006 | M08 | Admin AI usage view (`admin.getAiUsage`, FR-ADMIN-004) | FR-ADMIN-004 | OPEN |
 | T09-001 | M09 | Notes service + UI (`catatan`) | FR-EXTRA-001 | OPEN |
 | T09-002 | M09 | Flashcards service + review queue (`kartu`) | FR-EXTRA-002 | OPEN |
 | T09-003 | M09 | Badge engine + seeded definitions | FR-EXTRA-003 | OPEN |
