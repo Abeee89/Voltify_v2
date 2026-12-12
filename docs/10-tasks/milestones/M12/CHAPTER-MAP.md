@@ -2,10 +2,10 @@
 
 Milestone: M12 — Quality and Security Audit (G11 at exit)
 Stage: 9 — Implementation Planning (prompt `9_plan_implementation.md`)
-Scope: the chapter boundaries of M12 — `C12-01` Accessibility audit, `C12-02` Compatibility
-smoke, `C12-03` Security tests, `C12-04` AI and simulation quality tests — what each includes,
-what it excludes, when it is executable, and how the whole traces to `TASKS.md` §M12, the
-requirements, the test catalogue and the acceptance criteria.
+Scope: the chapter boundaries of M12 — Accessibility audit (`C12-01`), Compatibility smoke
+(`C12-02`), Security tests (`C12-03`), AI and simulation quality tests (`C12-04`) — what each
+includes, what each excludes, when it is executable, and how the whole traces to `TASKS.md`
+§M12, the requirements, the test catalogue and the acceptance criteria.
 Related: `MILESTONE-ROADMAP.md` §15; `TASKS.md` §M12; `PRD.md` §4; `SUCCESS-METRICS.md` §2;
 `TEST-STRATEGY.md` §5, §7; `ACCESSIBILITY-TEST.md`; `SECURITY-CHECKLIST.md`;
 `AI-QUALITY-TEST.md`; `SIMULATION-TEST.md`; `ACCEPTANCE-CRITERIA.md`;

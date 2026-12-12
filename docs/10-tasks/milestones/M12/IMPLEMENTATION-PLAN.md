@@ -37,9 +37,10 @@ build. Deviating from any of them requires a new human decision recorded in
    smoke (Chrome/Edge/Android ≥ 120)", "Security test suite (adversarial)", "AI quality
    evaluation", "Simulation interaction test run", "Acceptance-criteria runbook"). No task is
    added, removed, split or renumbered; the four chapters of roadmap §15 are the only chapters.
-3. **Chapter–task mapping.** `C12-01` Accessibility audit ← `T12-001`; `C12-02` Compatibility
-   smoke ← `T12-002`; `C12-03` Security tests ← `T12-003`; `C12-04` AI and simulation quality
-   tests ← `T12-004`, `T12-005`, `T12-006`. `T12-006` sits in `C12-04` because the acceptance
+3. **Chapter–task mapping.** Accessibility audit (`C12-01`) ← `T12-001`; Compatibility smoke
+   (`C12-02`) ← `T12-002`; Security tests (`C12-03`) ← `T12-003`; AI and simulation quality
+   tests (`C12-04`) ← `T12-004`, `T12-005`, `T12-006`. `T12-006` sits in `C12-04` because the
+   acceptance
    runbook is the milestone's aggregate instrument and transposes the suite evidence of all four
    chapters into the release runbook rows of `docs/11-quality/ACCEPTANCE-CRITERIA.md` §2; it is
    the only task whose requirement cell names a document rather than an NFR.
@@ -112,7 +113,7 @@ plan-set's test plan.
 
 | Milestone | Gate | Chapter | Requirement source |
 | :--- | :--- | :--- | :--- |
-| M12 — Quality and Security Audit | `G11 (M12)` | `C12-01` Accessibility audit; `C12-02` Compatibility smoke; `C12-03` Security tests; `C12-04` AI and simulation quality tests | `NFR-A11Y-001`, `NFR-COMPAT-001`, `SECURITY-CHECKLIST`, `AI-QUALITY-TEST`, `SIMULATION-TEST`, `ACCEPTANCE-CRITERIA` (`PRD.md` §4; `TASKS.md` §M12) |
+| M12 — Quality and Security Audit | `G11 (M12)` | Accessibility audit (`C12-01`); Compatibility smoke (`C12-02`); Security tests (`C12-03`); AI and simulation quality tests (`C12-04`) | `NFR-A11Y-001`, `NFR-COMPAT-001`, `SECURITY-CHECKLIST`, `AI-QUALITY-TEST`, `SIMULATION-TEST`, `ACCEPTANCE-CRITERIA` (`PRD.md` §4; `TASKS.md` §M12) |
 
 Entry condition: this plan-set is approved (`G10`); the `docs/10-tasks/milestones/M12/`
 directory holds exactly the seven planning documents and no implementation artifacts yet.
@@ -186,8 +187,8 @@ Task trace (byte-identical in `TASK-BREAKDOWN.md` §3 and `TEST-PLAN.md` §5):
 | T12-006 | C12-04 | ACCEPTANCE-CRITERIA | U-1204, I-1206 | AC-08, AC-09 |
 
 Every `U-`/`I-`/`E-` id of §7 appears in exactly one catalogue row of `TEST-PLAN.md` §5 and in
-at least one row above; `AC-10` (the closure criterion) is cited by the closure bullet of
-`ACCEPTANCE-CRITERIA.md` §2 and by no task row.
+at least one row above; the closure criterion of `ACCEPTANCE-CRITERIA.md` §2 is cited by no task
+row, and no test id outside that catalogue appears here.
 
 ## 5. Implementation Order
 
@@ -341,7 +342,7 @@ date, never `PASS` (`SUCCESS-METRICS.md` §3).
   the runbook dry run grades every step of `docs/11-quality/ACCEPTANCE-CRITERIA.md` §2 and blocks
   on an open `MUST` failure.
 - `G11 (M12)` is passed; `PROGRESS.md` §2 gains the row; `MILESTONE-ROADMAP.md` §15 is marked
-  closed; `docs/13-reports/M12-TEST-REPORT.md` exists (`AC-10`).
+  closed; `docs/13-reports/M12-TEST-REPORT.md` exists.
 - Deferred items are recorded with owner and date, and never block closure.
 
 ## 9. Documentation Updates

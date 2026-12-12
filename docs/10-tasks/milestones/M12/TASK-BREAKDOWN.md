@@ -108,3 +108,111 @@ renumbered (decision 2).
 **Documentation touched:** `SECURITY-CHECKLIST.md` §1–§11 (evidence per executed row).
 
 **Risks:** `R-1206`, `R-1207`.
+
+### T12-004 — AI quality evaluation → C12-04
+
+**Sub-steps:**
+
+1. Fixtures under `tests/fixtures/ai/` (valid payload, missing mandatory field, score
+   contradiction, embedded URL, extra fields, injection chunk, no-chunk case).
+2. `I-1204` runs `AI-01`..`AI-05` (structured output conformance), `AI-06`..`AI-10` (retrieval
+   evaluation), `AI-11`..`AI-14` (refusal, quota, timeout) through the stub adapter.
+3. The failure-accounting outcomes (`schema_rejected`, `quota_blocked`, `provider_error`,
+   `timeout`, `fallback_used`) each carry a fixture.
+4. Rows land in audit report §4.
+
+**Tests that turn green:** `I-1204`.
+
+**Files touched:** `tests/integration/ai/quality-matrix.test.ts`, `tests/fixtures/ai/`,
+`docs/13-reports/M12-AUDIT-REPORT.md` §4.
+
+**Documentation touched:** `AI-QUALITY-TEST.md` §7 (offline run row).
+
+**Risks:** `R-1208`.
+
+### T12-005 — Simulation interaction test run → C12-04
+
+**Sub-steps:**
+
+1. Re-run the accepted M03 engine suite as the `SIM-01`..`SIM-10` evidence with
+   `node --experimental-strip-types --test tests/unit/engine/*.test.ts` (13 files, 81 tests; the
+   bare directory form fails on Windows — Node expands the directory as one test — so the glob is
+   always written) and record the command and its output.
+2. `I-1205` asserts `SIM-11`..`SIM-13` against the live catalog (`OP-SIM-01` parity, per-row
+   `engine_version`, snapshot ≤ 8 KB).
+3. `E-1203` runs `SIM-14`..`SIM-18` (drag/frame trace, keyboard-only control, mode switch and
+   hazard announcement, boundary clamp, tutor snapshot handoff).
+4. The standards checklist of `SIMULATION-TEST.md` §6 records IEC 60062 rows verbatim and PUIL
+   rows `BLOCKED` by `BLK-001`.
+
+**Tests that turn green:** `I-1205`, `E-1203`; re-run of the M03 suite.
+
+**Files touched:** `tests/integration/simulation/catalog-integrity.test.ts`,
+`tests/e2e/simulation/interaction.spec.ts`, `docs/13-reports/M12-AUDIT-REPORT.md` §4.
+
+**Documentation touched:** `SIMULATION-TEST.md` §2, §6 (run rows).
+
+**Risks:** `R-1205`, `R-1209`.
+
+### T12-006 — Acceptance-criteria runbook → C12-04
+
+**Sub-steps:**
+
+1. `scripts/acceptance-runbook.ts` writes audit report §5 — one row per runbook step
+   `AC-01`..`AC-08` of `docs/11-quality/ACCEPTANCE-CRITERIA.md` §2 with its evidence source (a
+   test id or an artifact path) and its sign-off role.
+2. `U-1204` asserts the assembler fails on a missing artifact or an ungraded row and that a
+   re-run appends rather than rewrites.
+3. `I-1206` dry-runs the assembly on the fixture class with every row graded
+   `PASS`/`FAIL`/`BLOCKED`/`WAIVED(owner, date)`, and a failing `MUST` row blocks.
+
+**Tests that turn green:** `U-1204`, `I-1206`.
+
+**Files touched:** `scripts/acceptance-runbook.ts`,
+`tests/unit/audit/runbook-assembler.test.ts`,
+`tests/integration/audit/runbook-dry-run.test.ts`, `docs/13-reports/M12-AUDIT-REPORT.md` §5.
+
+**Documentation touched:** `ACCEPTANCE-CRITERIA.md` §5 of `docs/11-quality/` (honesty rules
+restated as the runbook's contract).
+
+**Risks:** `R-1201`, `R-1207`.
+
+## 3. Task Summary
+
+| Task | Chapter | Requirement | Tests | Criterion |
+| :--- | :--- | :--- | :--- | :--- |
+| T12-001 | C12-01 | NFR-A11Y-001 | U-1201, E-1201 | AC-01, AC-02 |
+| T12-002 | C12-02 | NFR-COMPAT-001 | U-1202, E-1202 | AC-03 |
+| T12-003 | C12-03 | SECURITY-CHECKLIST | U-1203, I-1201, I-1202, I-1203 | AC-04, AC-05 |
+| T12-004 | C12-04 | AI-QUALITY-TEST | I-1204 | AC-06 |
+| T12-005 | C12-04 | SIMULATION-TEST | I-1205, E-1203 | AC-07 |
+| T12-006 | C12-04 | ACCEPTANCE-CRITERIA | U-1204, I-1206 | AC-08, AC-09 |
+
+Counts: 4 unit tests (`U-1201`..`U-1204`), 6 integration tests (`I-1201`..`I-1206`), 3 e2e tests
+(`E-1201`..`E-1203`), 0 replaced — 13 new test rows, plus three re-run groups (the M03 engine
+suite for `SIM-01`..`SIM-10`, M11's `I-1102` and `I-1108`, M01's `A-01`..`A-12`). Every
+`U-`/`I-`/`E-` id appears in exactly one catalogue row of `TEST-PLAN.md` §5 and in at least one
+row above; every criterion id `AC-01`..`AC-09` appears above, and no task row cites the closure
+criterion (itself recorded in `ACCEPTANCE-CRITERIA.md` §1). No re-run is re-implemented; each is
+recorded with its command and output.
+
+## 4. Task Status
+
+| Task | Status |
+| :--- | :--- |
+| `T12-001` WCAG 2.1 AA audit (axe + manual) | OPEN |
+| `T12-002` Browser-matrix smoke (Chrome/Edge/Android ≥ 120) | OPEN |
+| `T12-003` Security test suite (adversarial) | OPEN |
+| `T12-004` AI quality evaluation | OPEN |
+| `T12-005` Simulation interaction test run | OPEN |
+| `T12-006` Acceptance-criteria runbook | OPEN |
+
+All six tasks open: this plan-set is the G10 entry decision for M12; nothing of the milestone is
+implemented yet. Statuses are updated in `PROGRESS.md` §1 as the build proceeds — M12 itself
+never edits that file.
+
+---
+
+Status: APPROVED (pending human decision on this proposal)
+Owner: Research Student
+Last Updated: 2026-12-11
