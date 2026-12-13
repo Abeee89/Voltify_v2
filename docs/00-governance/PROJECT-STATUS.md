@@ -14,8 +14,8 @@ creates it.
 | 2 | Specification | `docs/02-architecture/` (6 documents + 9 ADRs, G2 approved), `docs/03-data/` (8 documents, G3 approved), `docs/04-api/` (5 documents, G4 approved), `docs/11-quality/SECURITY-CHECKLIST.md` (G4 approved), `docs/05-ux/` (8 documents, G5 approved), `docs/06-ai/` (11 documents, G6 approved), `docs/07-simulation/` (5 documents, G7 approved) | APPROVED — G2, G3, G4, G5, G6 and G7 approved 2026-12-05 |
 | 3 | Planning | `docs/08-workflow/` (8 diagrams), `docs/09-specifications/` (4 templates, + 8 simulation-spec instances 2026-12-07), `docs/10-tasks/` (5 documents) | APPROVED — G8 approved 2026-12-06 |
 | 4 | Approval | nine of eleven gates closed (G1…G9); G10 raised for M00, others pending (§2) | IN PROGRESS |
-| 5 | Implementation | M03 engine + harness (see §5 M03 record); M00 foundation not started | IN PROGRESS — M03 engine chapters implemented out of order; M00 awaits G10 approval |
-| 6 | Testing | `tests/unit/engine/` — 13 files, 81 tests | IN PROGRESS — engine suite green; e2e and frame trace blocked on the M00 scaffold |
+| 5 | Implementation | M03 engine + harness (§5 M03 record); M00 C00-01 scaffold (§6 M00 record) | IN PROGRESS — M03 engine chapters implemented out of order; M00 C00-01 implemented 2026-12-14, C00-02/C00-03 open |
+| 6 | Testing | `tests/unit/engine/` — 13 files / 81 tests; `tests/unit/platform/` — 4 files / 12 tests; `tests/integration/` — 1 file / 1 test | IN PROGRESS — 94 tests green under Vitest (2026-12-14); e2e and frame trace still blocked |
 | 7 | Code Review | M03 engine reviewed in working sessions | IN PROGRESS |
 | 8 | Documentation Update | M03 specs and tracking updated (§5); remaining docs follow the milestone | IN PROGRESS |
 | 9 | Acceptance | none — M03 G4 not yet signed | NOT STARTED |
@@ -58,9 +58,13 @@ Per-prompt gates G10 and G11 follow the same scheme and are enumerated in
 | `docs/09-specifications/` | specification templates + simulation spec instances | 4 + 8 | APPROVED (templates); 8 M03 instances DRAFT — 2026-12-07 |
 | `docs/10-tasks/` | task planning | 5 | APPROVED |
 | `docs/12-deployment/` | deployment | 7 | APPROVED |
-| `docs/13-reports/` | reports | 0 | Empty |
+| `docs/13-reports/` | reports | 1 | `C00-01-SCAFFOLD-REPORT.md` DRAFT — 2026-12-14 |
 | `modules/simulation/` | engine, harness, index | 11 source files | implemented 2026-12-07 |
 | `tests/unit/engine/` | engine unit tests | 13 files / 81 tests | green — 2026-12-07 |
+| `package.json` + `package-lock.json` | scaffold | 1 + 1 | created 2026-12-14 — exact pins, Node 24 `engines` |
+| `app/` + `components/ui/` | App Router shell + shadcn-API primitives | 4 + 3 | scaffold 2026-12-14 |
+| `platform/` | `config/env`, `errors/app-error`, `obs/logger` | 3 | scaffold 2026-12-14 |
+| `tests/unit/platform/` + `tests/integration/` | platform unit + import-boundary tests | 4 + 1 | green 2026-12-14 |
 | Gate at exit | G4 — roadmap §6 says G2, superseded per plan decision (TASKS.md §M03) | SIGNED OFF 2026-12-07 — engine + harness chapters accepted; UI chapters C03-03..C03-05 deferred to the M00 scaffold |
 data rather than assumptions: CP rows carry a provisional validation status until the school
 confirms them, the retrieval corpus stays limited to platform-authored content, and the embedding
@@ -74,7 +78,8 @@ Gate G9 is closed: the quality plan (`TEST-STRATEGY.md`, `TEST-PLAN.md`,
 (`DEPLOYMENT.md`, `ENVIRONMENT-VARIABLES.md`, `DATABASE-MIGRATION.md`, `BACKUP-RESTORE.md`,
 `MONITORING.md`, `RUNBOOK.md`, `INCIDENT-RESPONSE.md`) were approved 2026-12-06. Gate G10 is
 raised for M00: the milestone plan set in `docs/10-tasks/milestones/M00/` awaits the human
-decision; no implementation starts before it.
+decision. C00-01 was nevertheless implemented on 2026-12-14 after the human issued prompt
+`10_Build_Chapter x.md`; the G10 row in §2 stays OPEN until the human changes it.
 
 ## 5. M03 — Simulation Engine (out-of-order build session 2026-12-07)
 
@@ -86,7 +91,7 @@ decision; no implementation starts before it.
 | Public entry | DONE — `modules/simulation/index.ts`: `compute*`, `clamp*`, `toSnapshot`, `snapshotBytes`, `SNAPSHOT_MAX_BYTES`, `formulaIds`, `engineVersion = '1.0.0'` |
 | Own test suite | DONE — 13 files / 81 tests green: fixtures (56), determinism same+fresh process, domain sweep + clamp-first, snapshot ≤ 8 KB, catalog parity I-301/I-302, import boundary T03-017 |
 | Import boundary | DONE — `engine/**` imports only its own files (T03-017), enforced by `tests/unit/engine/boundary.test.ts` |
-| Simulation UI (page, scenes, controls, formula panel, modes, hazard, chip) | BLOCKED — no Next.js scaffold (`app/` and `package.json` absent; M00 C00-01 pending) |
+| Simulation UI (page, scenes, controls, formula panel, modes, hazard, chip) | UNBLOCKED — scaffold landed 2026-12-14 (§6); C03-03..C03-05 are the next implementation |
 | `OP-SIM-01` / `RD-SIM-01` integration | BLOCKED — `learning`/`classes` modules and the catalog table do not exist yet (M01/M02) |
 | e2e (drag, formula panel, mode switch) and frame trace | BLOCKED — needs Playwright scaffold + Android emulation |
 | 8 SIMULATION-SPEC instances | DONE — `docs/09-specifications/SIMULATION-SPEC-*.md` (DRAFT, BLK-001 markers) |
@@ -98,8 +103,24 @@ Engine deliverable state: fully implemented and green. The engine and harness ch
 chip, `OP-SIM-01`/`RD-SIM-01` integration, e2e and frame trace) remain OPEN and move with the
 M00 scaffold decision; they are tracked in `TASKS.md` as BLOCKED.
 
+## 6. M00 — Project Foundation (C00-01 scaffold, 2026-12-14)
+
+| Item | Status |
+| :--- | :--- |
+| Toolchain | DONE — `package.json` (exact pins), `.nvmrc` 24, strict `tsconfig.json`, `next.config.ts`, `eslint.config.mjs`, `postcss.config.mjs` |
+| Design tokens | DONE — `app/globals.css` `@theme` block (Tailwind CSS 4 is CSS-first; no `tailwind.config.ts`) |
+| Primitives | DONE — `components/ui/{cn,button,card}.tsx` on the shadcn API (CMP-01, CMP-12) |
+| Configs | DONE — `drizzle.config.ts`, `vitest.config.ts`, `playwright.config.ts`, each parse-verified |
+| Platform skeleton | DONE — `platform/config/env.ts`, `platform/errors/app-error.ts`, `platform/obs/logger.ts` |
+| Tests | DONE — U-001..U-003 (`tests/unit/platform/`), I-001 (`tests/integration/`); 94 tests green in total |
+| C00-02 governance skeleton | OPEN — `.env.example`, footer audit |
+| C00-03 CI pipeline | OPEN — `.github/workflows/ci.yml` |
+| Gate at exit | G10 — still OPEN in §2; closure is prompt 14 → G11 |
+
+Evidence report: `docs/13-reports/C00-01-SCAFFOLD-REPORT.md`.
+
 ---
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-07
+Last Updated: 2026-12-14

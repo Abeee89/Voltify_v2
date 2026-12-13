@@ -13,3 +13,6 @@ figcraft-designs/
 figcraft-out/
 .DS_Store
 *.log
+
+# TypeScript incremental build output (not source)
+*.tsbuildinfo

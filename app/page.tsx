@@ -1,12 +1,13 @@
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 
 export default function HomePage() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-(--page-max) flex-col justify-center gap-8 px-4 py-10 md:px-6 xl:px-10">
       <Card>
         <CardHeader>
-          <CardTitle>E-Learning Dasar Listrik</CardTitle>
+          {/* Page-level heading: `CardTitle` renders the card-scoped `h3` of DESIGN-SYSTEM section 3. */}
+          <h1 className="text-h1 text-text">E-Learning Dasar Listrik</h1>
         </CardHeader>
         <CardContent>
           <p className="max-w-(--measure-max) text-body text-text-muted">

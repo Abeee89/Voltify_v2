@@ -14,6 +14,7 @@ Related: `ENVIRONMENT-VARIABLES.md`, `DATABASE-MIGRATION.md`, `BACKUP-RESTORE.md
 | Concern | Decision |
 | :--- | :--- |
 | Runtime | One Vercel project; Next.js App Router with Server Components |
+| Node runtime | Node 24 LTS pinned by `.nvmrc` (`24`) and `package.json` `engines` (`>=24.0.0 <25`); the Vercel project must select the same major, and `tests/unit/platform/node-pin.test.ts` (U-001) asserts the pin agrees |
 | Database | Neon PostgreSQL with three branches: `dev`, `staging`, `prod` |
 | Migrations | Applied by `drizzle-kit` before each deployment; forward-only |
 | Secrets | Environment variables injected per environment, never committed |
@@ -78,4 +79,4 @@ Vercel build. The drill of DV-07 is rehearsed at M13 and re-run before any prod 
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-06
+Last Updated: 2026-12-14

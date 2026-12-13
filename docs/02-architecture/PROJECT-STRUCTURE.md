@@ -141,7 +141,7 @@ adapter that implements the same interface.
 | Tool | Configuration location |
 | :--- | :--- |
 | TypeScript | `tsconfig.json`, strict, path alias `@/` to the repository root |
-| Tailwind | `tailwind.config.ts`, design tokens only |
+| Tailwind | `app/globals.css` — the `@theme` block (Tailwind CSS 4 is CSS-first; there is no `tailwind.config.ts`), design tokens only |
 | Drizzle | `drizzle.config.ts`, migrations in `platform/db/migrations/` |
 | Vitest | `vitest.config.ts`, environment split for engine (node) and components (jsdom) |
 | Playwright | `playwright.config.ts`, base URL from the environment |
@@ -150,4 +150,4 @@ adapter that implements the same interface.
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-05
+Last Updated: 2026-12-14

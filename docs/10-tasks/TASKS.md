@@ -17,7 +17,7 @@ is DONE only when its milestone's Definition of Done is met).
 
 | ID | Milestone | Task | Req. | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| T00-001 | M00 | Repository scaffold (Next.js, TS, Tailwind, shadcn/ui) | — | OPEN |
+| T00-001 | M00 | Repository scaffold (Next.js, TS, Tailwind, shadcn/ui) | — | IN PROGRESS |
 | T00-002 | M00 | Governance skeleton `docs/00-governance/` (6 docs) | — | OPEN |
 | T00-003 | M00 | CI pipeline shell (typecheck, lint, unit, build) | — | OPEN |
 | T01-001 | M01 | Platform DB client and config (`platform/db`, `platform/config`) | FR-AUTH-004 | OPEN |
@@ -161,4 +161,4 @@ is DONE only when its milestone's Definition of Done is met).
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-06
+Last Updated: 2026-12-14

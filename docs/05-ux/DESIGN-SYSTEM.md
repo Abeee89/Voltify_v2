@@ -206,7 +206,7 @@ the result arrives.
 
 | Concern | Decision |
 | :--- | :--- |
-| Source of truth | The custom properties of §2–§6 are declared once in the global stylesheet; `tailwind.config.ts` maps them to theme entries (`colors.surface`, `spacing.4`, `duration.base`) so a utility and a raw CSS rule read the same value |
+| Source of truth | The custom properties of §2–§6 are declared once in `app/globals.css`: raw tokens on `:root`, then an `@theme` block that maps them to utilities (`bg-surface`, `text-body`, `duration-base`) so a utility and a raw CSS rule read the same value. Tailwind CSS 4 is configured CSS-first, so no `tailwind.config.ts` exists |
 | Naming | Tokens are semantic (`--surface`, `--danger`), never a raw hue (`--blue-600`); a hue change edits one line |
 | Forbidden | A hard-coded hex value, pixel spacing or duration inside a component; an arbitrary Tailwind value such as `text-[#0B5FA5]` |
 | shadcn/ui mapping | The copied primitives are configured to read these tokens; a primitive's default palette is replaced, not supplemented |
@@ -225,4 +225,4 @@ the result arrives.
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-05
+Last Updated: 2026-12-14

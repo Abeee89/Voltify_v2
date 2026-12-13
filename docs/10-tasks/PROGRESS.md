@@ -11,7 +11,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 
 | Milestone | Status | Next action | Blocked by |
 | :--- | :--- | :--- | :--- |
-| M00 | NOT STARTED | plan approved — G10 open; implement after approval | G10 (M00) |
+| M00 | IN PROGRESS — C00-01 implemented 2026-12-14 | C00-02 governance skeleton, then C00-03 CI shell; closure with prompt 14 → G11 | G10 (M00) record still OPEN in §2 |
 | M01 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M02 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M03 | DONE (engine chapters) — UI chapters deferred | engine + harness chapters accepted at G4 (signoff 2026-12-07); C03-03..C03-05 move with the M00 scaffold | M00 C00-01 scaffold for the UI chapters |
@@ -45,6 +45,17 @@ Prompt `8_Quality & Deployment Planning.md` closed G9 (2026-12-06). Prompt
 `docs/10-tasks/milestones/M00/` awaits the human decision. No milestone starts before its own
 G10 plan approval; the first to implement after approval is M00.
 
+**M00 (Project Foundation)** — the human issued build prompt `10_Build_Chapter x.md` for
+chapter C00-01 and it was implemented on 2026-12-14: Next.js App Router scaffold, strict
+TypeScript, the Tailwind 4 token layer, the `components/ui` primitives, the Drizzle / Vitest /
+Playwright configurations, the `platform/` skeleton (`config/env`, `errors/app-error`,
+`obs/logger`) and the `tests/` layout with U-001..U-003 and I-001. Evidence: `npm run build`,
+`npm run typecheck` and `npm run lint` green, `npm test` 18 files / 94 tests green, and both
+`next start` and `next dev` serve the homepage with the four security headers (report:
+`docs/13-reports/C00-01-SCAFFOLD-REPORT.md`). The G10 row in §2 still reads OPEN and the
+milestone is not complete: C00-02 (governance skeleton, `.env.example`) and C00-03 (CI
+workflow) remain, and closure is prompt 14 → G11.
+
 **M03 (Simulation Engine)** — engine + harness chapters accepted at G4 on 2026-12-07
 (human signoff):
 engine core and harness (C03-01), all eight engines plus the two extension modes (C03-02),
@@ -59,14 +70,15 @@ in `TASKS.md` as BLOCKED.
 
 ## 4. Next Actions
 
-1. Await the human decision on G10 (M00); then approve/run the build prompts (10–17) for
-   M00 (C00-01 scaffold unlocks M03's deferred UI chapters) and close it with prompt 14 →
-   G11. Then plan M01 (prompt 9) → G10.
-2. M03 follow-up when the M00 scaffold lands: implement C03-03..C03-05, re-open the
+1. Implement C00-02 (governance skeleton, `.env.example`) and C00-03
+   (`.github/workflows/ci.yml`), then close M00 with prompt 14 → G11. Then plan M01
+   (prompt 9) → G10.
+2. M03 follow-up, now unblocked by C00-01: implement C03-03..C03-05 (page shell, scene
+   components, controls, formula panel, modes, hazard overlay, version chip), re-open the
    deferred tasks, then run the e2e and frame-trace obligations.
 
 ---
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-07
+Last Updated: 2026-12-14
