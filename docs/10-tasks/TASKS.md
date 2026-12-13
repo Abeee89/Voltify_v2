@@ -19,7 +19,7 @@ is DONE only when its milestone's Definition of Done is met).
 | :--- | :--- | :--- | :--- | :--- |
 | T00-001 | M00 | Repository scaffold (Next.js, TS, Tailwind, shadcn/ui) | — | IN PROGRESS |
 | T00-002 | M00 | Governance skeleton `docs/00-governance/` (6 docs) | — | IN PROGRESS |
-| T00-003 | M00 | CI pipeline shell (typecheck, lint, unit, build) | — | OPEN |
+| T00-003 | M00 | CI pipeline shell (typecheck, lint, unit, build) | — | IN PROGRESS |
 | T01-001 | M01 | Platform DB client and config (`platform/db`, `platform/config`) | FR-AUTH-004 | OPEN |
 | T01-002 | M01 | Better Auth configuration (`platform/auth`) | FR-AUTH-001, 004 | OPEN |
 | T01-003 | M01 | Identity module: credentials, sessions, revocation | FR-AUTH-001–007 | OPEN |

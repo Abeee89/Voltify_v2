@@ -11,7 +11,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 
 | Milestone | Status | Next action | Blocked by |
 | :--- | :--- | :--- | :--- |
-| M00 | IN PROGRESS — C00-01 and C00-02 implemented 2026-12-14 | C00-03 CI shell; closure with prompt 14 → G11 | G10 (M00) record still OPEN in §2 |
+| M00 | IN PROGRESS — C00-01..C00-03 implemented 2026-12-14 | milestone closure: prompt 14 → G11 | G10 (M00) record still OPEN in §2 |
 | M01 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M02 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M03 | DONE (engine chapters) — UI chapters deferred | engine + harness chapters accepted at G4 (signoff 2026-12-07); C03-03..C03-05 move with the M00 scaffold | M00 C00-01 scaffold for the UI chapters |
@@ -63,6 +63,14 @@ tests now guard key-set parity (U-004) and the footer / env rules (I-002). Suite
 `Status: APPROVED (…)` token and four specification templates carry a date slot — both belong
 to the documents' own owners, not to this chapter.
 
+Chapter C00-03 (CI pipeline) closed the implementation work: `.github/workflows/ci.yml` runs
+the four push jobs — typecheck, lint, unit + integration, build — on a lockfile install with
+the Node pin from `.nvmrc`. Every command the workflow runs was executed locally on the same
+day (report: `docs/13-reports/C00-03-CI-EVIDENCE.md`): `npm ci` exit 0 with an unchanged
+lockfile hash, typecheck and lint clean, 18 files / 97 unit tests and 2 files / 4 integration
+tests green, `next build` exit 0. `AC-06` stays PARTIAL until the first push; the milestone
+closure is prompt 14 → G11, and `GOVERNANCE.md` has not raised it.
+
 **M03 (Simulation Engine)** — engine + harness chapters accepted at G4 on 2026-12-07
 (human signoff):
 engine core and harness (C03-01), all eight engines plus the two extension modes (C03-02),
@@ -77,8 +85,8 @@ in `TASKS.md` as BLOCKED.
 
 ## 4. Next Actions
 
-1. Implement C00-03 (`.github/workflows/ci.yml`) and run the four jobs once locally, then
-   close M00 with prompt 14 → G11. Then plan M01 (prompt 9) → G10.
+1. Close M00 with prompt 14 → G11 (all three chapters implemented; the first push turns
+   `AC-06` from PARTIAL to PASS). Then plan M01 (prompt 9) → G10.
 2. M03 follow-up, now unblocked by C00-01: implement C03-03..C03-05 (page shell, scene
    components, controls, formula panel, modes, hazard overlay, version chip), re-open the
    deferred tasks, then run the e2e and frame-trace obligations.
