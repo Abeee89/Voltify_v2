@@ -6,13 +6,13 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement \[CHAPTER\_ID] - \[CHAPTER\_NAME].
+Implement \[C00-01] - \[Repository scaffold].
 
 
 
 MILESTONE:
 
-\[MILESTONE\_ID]
+\[M00]
 
 
 
@@ -28,7 +28,7 @@ READ FIRST:
 
 4\. Relevant feature specifications.
 
-5\. docs/10-tasks/milestones/\[MILESTONE\_ID]/
+5\. docs/10-tasks/milestones/M00/
 
 6\. Relevant existing source code.
 
