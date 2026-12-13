@@ -18,10 +18,11 @@ import {
   THERMAL_CURVE,
   MCB_RATINGS,
 } from '../../../modules/simulation/engine/tables.ts';
+import type { BandColor } from '../../../modules/simulation/engine/types.ts';
 
 test('U-302: IEC 60062 digits 0-9 verbatim', () => {
   const digits = { black: 0, brown: 1, red: 2, orange: 3, yellow: 4, green: 5, blue: 6, violet: 7, grey: 8, white: 9 };
-  for (const [color, d] of Object.entries(digits)) assert.equal(IEC_DIGITS[color], d);
+  for (const [color, d] of Object.entries(digits) as [BandColor, number][]) assert.equal(IEC_DIGITS[color], d);
 });
 
 test('U-302: IEC multiplier rows verbatim', () => {
@@ -30,7 +31,7 @@ test('U-302: IEC multiplier rows verbatim', () => {
     green: 1e5, blue: 1e6, violet: 1e7, grey: 1e8, white: 1e9,
     gold: 0.1, silver: 0.01,
   };
-  for (const [color, m] of Object.entries(mult)) assert.equal(IEC_MULTIPLIER[color], m);
+  for (const [color, m] of Object.entries(mult) as [BandColor, number][]) assert.equal(IEC_MULTIPLIER[color], m);
   // Digit colours (black..white) have no numeric multiplier conflict: the
   // multiplier on a digit ring is the power of ten, distinct from the digit.
   assert.equal(IEC_MULTIPLIER.black, 1);
@@ -43,7 +44,7 @@ test('U-302: IEC tolerance bands ±1/±2/±5/±10/±20 % (20 % = no ring)', () =
   assert.equal(IEC_TOLERANCE.red, 2);
   assert.equal(IEC_TOLERANCE.gold, 5);
   assert.equal(IEC_TOLERANCE.silver, 10);
-  for (const c of ['black', 'orange', 'yellow', 'green', 'blue', 'violet', 'grey', 'white', 'none']) {
+  for (const c of ['black', 'orange', 'yellow', 'green', 'blue', 'violet', 'grey', 'white', 'none'] as BandColor[]) {
     assert.equal(IEC_TOLERANCE[c], null, `${c} is not a tolerance ring`);
   }
 });
@@ -58,9 +59,9 @@ test('U-302: 6-band temp coefficient rings present', () => {
 test('U-302: PUIL KHA rows for NYA/NYM/NYY 1.5-16 mm² at 30 °C, verbatim', () => {
   const kha = { 1.5: 18, 2.5: 26, 4: 34, 6: 44, 10: 61, 16: 82 };
   for (const [section, iz] of Object.entries(kha)) {
-    assert.equal(PUIL_KHA.NYA[section], iz);
-    assert.equal(PUIL_KHA.NYM[section], iz);
-    assert.equal(PUIL_KHA.NYY[section], iz);
+    assert.equal(PUIL_KHA.NYA[Number(section)], iz);
+    assert.equal(PUIL_KHA.NYM[Number(section)], iz);
+    assert.equal(PUIL_KHA.NYY[Number(section)], iz);
   }
   assert.deepEqual(CABLE_SECTIONS, [1.5, 2.5, 4, 6, 10, 16]);
 });

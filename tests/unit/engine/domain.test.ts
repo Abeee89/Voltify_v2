@@ -21,7 +21,6 @@ import {
   clampCable,
   clampMeter,
   clampWiring,
-  clampPower,
   clampCapacitor,
 } from '../../../modules/simulation/harness/clamp.ts';
 

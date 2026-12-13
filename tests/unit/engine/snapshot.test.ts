@@ -7,12 +7,6 @@ import assert from 'node:assert/strict';
 import * as sim from '../../../modules/simulation/index.ts';
 import { SNAPSHOT_MAX_BYTES } from '../../../modules/simulation/harness/snapshot.ts';
 
-interface Fixture {
-  key: sim.SimulationKey;
-  clamp: (raw: never) => { params: never };
-  compute: (p: never) => never;
-}
-
 // Map each catalog row to its clamp+compute pair (the page's exact wiring).
 const fixtures: Record<sim.SimulationKey, { clamp: (raw: unknown) => { params: unknown }; compute: (p: unknown) => unknown }> = {
   'ohm-law': {

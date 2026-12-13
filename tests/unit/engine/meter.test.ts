@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeMeter } from '../../../modules/simulation/engine/meter.ts';
-import { EngineDomainError } from '../../../modules/simulation/engine/types.ts';
+import { EngineDomainError, type MeterMode } from '../../../modules/simulation/engine/types.ts';
 
 test('U-308 §4.4 Correct mode: V DC, 9 V → reading 9.00 V', () => {
   const r = computeMeter({ mode: 'vdc', rangeIndex: 2, measured: 9, probeError: 'none' });
@@ -48,5 +48,5 @@ test('U-308 milliampere mode reads sub-ampere currents', () => {
 });
 
 test('U-308 Domain: invalid mode throws', () => {
-  assert.throws(() => computeMeter({ mode: 'watts', rangeIndex: 0, measured: 9, probeError: 'none' }), EngineDomainError);
+  assert.throws(() => computeMeter({ mode: 'watts' as MeterMode, rangeIndex: 0, measured: 9, probeError: 'none' }), EngineDomainError);
 });

@@ -1,0 +1,66 @@
+import 'server-only';
+import { z } from 'zod';
+
+/*
+ * Server-side configuration (`ENVIRONMENT-VARIABLES.md` section 1) behind the `server-only`
+ * marker of `SEC-SECR-01`: importing this module from a client component fails the build.
+ *
+ * Validation is lazy. `parseEnv()` is pure and is what a test drives; `getEnv()` parses the
+ * process environment on first use, so a build without secrets still succeeds and a
+ * misconfigured runtime fails on its first request instead of falling back silently.
+ */
+
+/** The log level alone, so `platform/obs` never needs the full configuration to log. */
+export const logLevelSchema = z.enum(['debug', 'info', 'warn', 'error']);
+export type LogLevel = z.infer<typeof logLevelSchema>;
+
+export const envSchema = z.object({
+  DATABASE_URL: z.string().min(1),
+  AUTH_SECRET: z.string().min(1),
+  AI_PROVIDER_ACTIVE: z.string().min(1).default('stub'),
+  AI_QUOTA_STUDENT_DAILY: z.coerce.number().int().nonnegative().default(10),
+  AI_QUOTA_CLASS_DAILY: z.coerce.number().int().nonnegative().default(100),
+  EXPORT_LIMIT_PER_HOUR: z.coerce.number().int().positive().default(5),
+  PUBLIC_SITE_URL: z.url().default('http://localhost:3000'),
+  LOG_LEVEL: logLevelSchema.default('info'),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+/** A startup failure: it names every variable that is missing or invalid and never a value. */
+export class EnvError extends Error {
+  readonly keys: readonly string[];
+
+  constructor(keys: readonly string[], cause?: unknown) {
+    super(`Invalid environment configuration: ${keys.join(', ')}`, { cause });
+    this.name = 'EnvError';
+    this.keys = keys;
+  }
+}
+
+export function parseEnv(source: Record<string, string | undefined> = process.env): Env {
+  const result = envSchema.safeParse(source);
+  if (!result.success) {
+    const keys = [
+      ...new Set(result.error.issues.map((issue) => issue.path.join('.') || '(root)')),
+    ];
+    throw new EnvError(keys, result.error);
+  }
+  return result.data;
+}
+
+let cached: Env | undefined;
+
+export function getEnv(): Env {
+  cached ??= parseEnv();
+  return cached;
+}
+
+/**
+ * A malformed `LOG_LEVEL` must not silence or break logging inside a request, so this reader
+ * falls back to `info`; `envSchema` still reports it at startup (`ENVIRONMENT-VARIABLES.md` 2.1).
+ */
+export function logLevel(source: Record<string, string | undefined> = process.env): LogLevel {
+  const parsed = logLevelSchema.safeParse(source.LOG_LEVEL);
+  return parsed.success ? parsed.data : 'info';
+}

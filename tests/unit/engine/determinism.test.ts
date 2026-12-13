@@ -12,13 +12,17 @@ import * as cable from '../../../modules/simulation/engine/cable.ts';
 import * as meter from '../../../modules/simulation/engine/meter.ts';
 import * as wiring from '../../../modules/simulation/engine/wiring.ts';
 import * as power from '../../../modules/simulation/engine/power.ts';
-import type { SimulationResult } from '../../../modules/simulation/engine/types.ts';
+import type {
+  CapacitorResult,
+  KirchhoffResult,
+  SimulationResult,
+} from '../../../modules/simulation/engine/types.ts';
 
 interface Entry {
   name: string;
   file: string;
   spec: string;
-  run: () => SimulationResult;
+  run: () => SimulationResult | KirchhoffResult | CapacitorResult;
 }
 
 const entries: Entry[] = [

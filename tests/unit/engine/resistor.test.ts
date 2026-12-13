@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeOhmLaw, computeResistor } from '../../../modules/simulation/engine/resistor.ts';
-import { EngineDomainError } from '../../../modules/simulation/engine/types.ts';
+import { EngineDomainError, type BandSet } from '../../../modules/simulation/engine/types.ts';
 
 test('U-303 §4.1 Basic: V=9, R=220 → I=40.909 mA', () => {
   const r = computeOhmLaw({ voltage: 9, resistance: 220 });
@@ -60,7 +60,7 @@ test('U-303 §4.3 Burnout: V=12, R=100, 0.25 W → P=1.44 W > rated, burnt flag,
 
 test('U-303 band-count domain: 3 bands or 7 bands throw', () => {
   assert.throws(
-    () => computeResistor({ bands: ['brown', 'black', 'red'], voltage: 6, powerRating: 0.25 }),
+    () => computeResistor({ bands: ['brown', 'black', 'red'] as unknown as BandSet, voltage: 6, powerRating: 0.25 }),
     EngineDomainError,
   );
 });

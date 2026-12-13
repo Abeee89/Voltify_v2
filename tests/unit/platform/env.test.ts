@@ -1,0 +1,45 @@
+// U-002 (M00 TEST-PLAN section 1): the env schema rejects a missing or invalid variable
+// and names the key, without leaking a value. The source is passed in, so the test never
+// mutates `process.env` and stays order-independent.
+
+import { expect, test } from 'vitest';
+import { EnvError, parseEnv } from '@/platform/config/env';
+
+const complete = {
+  DATABASE_URL: 'postgresql://user:placeholder@localhost:5432/elearning',
+  AUTH_SECRET: 'test-secret',
+};
+
+test('U-002: a complete source parses and applies the documented defaults', () => {
+  const env = parseEnv({ ...complete });
+  expect(env.AI_PROVIDER_ACTIVE).toBe('stub');
+  expect(env.AI_QUOTA_STUDENT_DAILY).toBe(10);
+  expect(env.AI_QUOTA_CLASS_DAILY).toBe(100);
+  expect(env.EXPORT_LIMIT_PER_HOUR).toBe(5);
+  expect(env.PUBLIC_SITE_URL).toBe('http://localhost:3000');
+  expect(env.LOG_LEVEL).toBe('info');
+});
+
+test('U-002: a missing required variable throws and names the key', () => {
+  expect(() => parseEnv({ AUTH_SECRET: 'test-secret' })).toThrowError(/DATABASE_URL/);
+});
+
+test('U-002: the failure names every offending key and no value', () => {
+  let thrown: unknown;
+  try {
+    parseEnv({ AUTH_SECRET: 'test-secret' });
+  } catch (error) {
+    thrown = error;
+  }
+  expect(thrown).toBeInstanceOf(EnvError);
+  const failure = thrown as EnvError;
+  expect(failure.keys).toEqual(['DATABASE_URL']);
+  expect(failure.message).not.toContain('test-secret');
+});
+
+test('U-002: an unparsable value is refused and named', () => {
+  expect(() => parseEnv({ ...complete, AI_QUOTA_STUDENT_DAILY: 'sepuluh' })).toThrowError(
+    /AI_QUOTA_STUDENT_DAILY/,
+  );
+  expect(() => parseEnv({ ...complete, LOG_LEVEL: 'verbose' })).toThrowError(/LOG_LEVEL/);
+});
