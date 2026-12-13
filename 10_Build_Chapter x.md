@@ -6,7 +6,7 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement \[C00-01] - \[Repository scaffold].
+Implement \[C00-02] - \[Governance skeleton].
 
 
 
