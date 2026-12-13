@@ -21,9 +21,12 @@
     "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
+    "@neondatabase/serverless": "1.2.2",
     "@radix-ui/react-slot": "1.5.3",
+    "better-auth": "1.7.30",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
+    "drizzle-orm": "0.45.4",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
