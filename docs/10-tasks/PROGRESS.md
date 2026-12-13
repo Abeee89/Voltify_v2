@@ -11,7 +11,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 
 | Milestone | Status | Next action | Blocked by |
 | :--- | :--- | :--- | :--- |
-| M00 | IN PROGRESS — C00-01 implemented 2026-12-14 | C00-02 governance skeleton, then C00-03 CI shell; closure with prompt 14 → G11 | G10 (M00) record still OPEN in §2 |
+| M00 | IN PROGRESS — C00-01 and C00-02 implemented 2026-12-14 | C00-03 CI shell; closure with prompt 14 → G11 | G10 (M00) record still OPEN in §2 |
 | M01 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M02 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M03 | DONE (engine chapters) — UI chapters deferred | engine + harness chapters accepted at G4 (signoff 2026-12-07); C03-03..C03-05 move with the M00 scaffold | M00 C00-01 scaffold for the UI chapters |
@@ -53,8 +53,15 @@ Playwright configurations, the `platform/` skeleton (`config/env`, `errors/app-e
 `npm run typecheck` and `npm run lint` green, `npm test` 18 files / 94 tests green, and both
 `next start` and `next dev` serve the homepage with the four security headers (report:
 `docs/13-reports/C00-01-SCAFFOLD-REPORT.md`). The G10 row in §2 still reads OPEN and the
-milestone is not complete: C00-02 (governance skeleton, `.env.example`) and C00-03 (CI
-workflow) remain, and closure is prompt 14 → G11.
+milestone is not complete: C00-03 (CI workflow) remains, and closure is prompt 14 → G11.
+
+Chapter C00-02 (governance skeleton) followed on the same day: the six governance documents,
+the nineteen workflow prompts and environment-file hygiene were audited (report:
+`docs/13-reports/C00-02-GOVERNANCE-AUDIT.md`), `.env.example` was added, and two regression
+tests now guard key-set parity (U-004) and the footer / env rules (I-002). Suite: 20 files /
+101 tests. The audit also recorded that 77 milestone-plan files carry a qualified
+`Status: APPROVED (…)` token and four specification templates carry a date slot — both belong
+to the documents' own owners, not to this chapter.
 
 **M03 (Simulation Engine)** — engine + harness chapters accepted at G4 on 2026-12-07
 (human signoff):
@@ -70,9 +77,8 @@ in `TASKS.md` as BLOCKED.
 
 ## 4. Next Actions
 
-1. Implement C00-02 (governance skeleton, `.env.example`) and C00-03
-   (`.github/workflows/ci.yml`), then close M00 with prompt 14 → G11. Then plan M01
-   (prompt 9) → G10.
+1. Implement C00-03 (`.github/workflows/ci.yml`) and run the four jobs once locally, then
+   close M00 with prompt 14 → G11. Then plan M01 (prompt 9) → G10.
 2. M03 follow-up, now unblocked by C00-01: implement C03-03..C03-05 (page shell, scene
    components, controls, formula panel, modes, hazard overlay, version chip), re-open the
    deferred tasks, then run the e2e and frame-trace obligations.

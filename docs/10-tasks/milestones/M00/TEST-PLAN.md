@@ -18,12 +18,15 @@ Related: `IMPLEMENTATION-PLAN.md` §7, `docs/11-quality/TEST-PLAN.md`,
 | U-002 | unit | `env.ts` rejects a missing required variable and names it | Vitest (node) | CI push |
 | U-003 | unit | `AppError` maps a known code to the documented HTTP status | Vitest (node) | CI push |
 | I-001 | integration | import-boundary rule smoke: `platform/**` does not import `modules/**` | Vitest | CI push |
+| U-004 | unit | `.env.example` and `envSchema` describe the same keys; the two secrets are empty and fail fast | Vitest (node) | CI push |
+| I-002 | integration | governance documents and reports carry the footer triple; `.env` spellings ignored, template committable | Vitest | CI push |
 
 ## 2. Fixtures and Isolation
 
 - U-002 constructs the env schema with a cleared `process.env`; the test restores the prior
   value in `afterAll` so the suite is order-independent.
-- No database, no network, no provider. U-001..U-003 and I-001 are pure-node.
+- No database, no network, no provider. U-001..U-004 and I-001..I-002 are pure-node; I-002
+  also asks `git`, and its environment-file half is skipped outside a work tree.
 
 ## 3. Reporting
 
@@ -41,4 +44,4 @@ never silently omitted.
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-06
+Last Updated: 2026-12-14
