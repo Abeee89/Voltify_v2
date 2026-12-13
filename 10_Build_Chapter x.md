@@ -6,7 +6,7 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement \[C00-02] - \[Governance skeleton].
+Implement \[C00-03] - \[CI pipeline].
 
 
 
