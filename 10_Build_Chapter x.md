@@ -6,7 +6,7 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C01-01] - [Platform DB and auth primitives].
+Implement [C01-02] - [Identity module].
 
 
 
