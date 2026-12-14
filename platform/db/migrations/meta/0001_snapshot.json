@@ -1,6 +1,6 @@
 {
-  "id": "44bec1de-d8b3-4896-8c51-3945b583426e",
-  "prevId": "00000000-0000-0000-0000-000000000000",
+  "id": "b7026a2f-1fa2-4059-8917-5a9fabd96911",
+  "prevId": "44bec1de-d8b3-4896-8c51-3945b583426e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -636,7 +636,29 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "login_attempts_identifier_attempted_at_idx": {
+          "name": "login_attempts_identifier_attempted_at_idx",
+          "columns": [
+            {
+              "expression": "identifier_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "attempted_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},

@@ -1,0 +1,1 @@
+CREATE INDEX "login_attempts_identifier_attempted_at_idx" ON "login_attempts" USING btree ("identifier_hash","attempted_at");

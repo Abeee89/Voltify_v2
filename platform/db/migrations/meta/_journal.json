@@ -8,6 +8,13 @@
       "when": 1797194794361,
       "tag": "0001_lively_loki",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797230828783,
+      "tag": "0001_rapid_la_nuit",
+      "breakpoints": true
     }
   ]
 }

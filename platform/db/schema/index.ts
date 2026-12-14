@@ -31,6 +31,7 @@ import {
   customType,
   date,
   foreignKey,
+  index,
   pgEnum,
   pgTable,
   text,
@@ -170,6 +171,20 @@ export const loginAttempts = pgTable(
     attempted_at: timestamp('attempted_at', { withTimezone: true }).notNull().defaultNow(),
     ip_hash: text('ip_hash'),
   },
+  (table) => [
+    // T01-012 throttle window key. `DATA-DICTIONARY.md` section 2 states that `attempted_at` is
+    // "the window for the throttle rule", so the rule is keyed by `(identifier_hash, window of
+    // attempted_at)` and this index is what serves it: the failure count, its oldest row and the
+    // last success of one identifier in one window are three range reads on this key.
+    //
+    // The rows stay append-only (`DATABASE-DESIGN.md` section 8) and A-05 requires the rows of a
+    // window to be retained, so the key is a counting key and not a UNIQUE constraint: five
+    // failures inside one window are five rows that share that key by definition.
+    index('login_attempts_identifier_attempted_at_idx').on(
+      table.identifier_hash,
+      table.attempted_at,
+    ),
+  ],
 );
 
 // --- academic_years (DATA-DICTIONARY.md section 3) ---------------------------

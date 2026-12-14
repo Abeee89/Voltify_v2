@@ -18,8 +18,9 @@
  *   `__Host-` name then forces `Secure`, `Path=/` and no `Domain` in better-call's serializer.
  * - `rateLimit` is off: `AUTH-RBAC.md` section 2 requires counters persisted in `login_attempts`,
  *   and an in-memory limiter is useless on serverless instances (R-103). C01-02 adds it.
- * - `emailAndPassword.password` hooks are unset, so Better Auth's default hasher is active for
- *   now. Argon2id hooks are C01-02 (F-103).
+ * - `emailAndPassword.password` hooks are Argon2id (`credential-hash.ts`), so scrypt is never
+ *   used (F-103 closed). The session token is minted and digested in `session-token-store.ts`,
+ *   so `sessions.token_hash` holds `SHA-256(token)` and the token lives only in the cookie (F-102).
  * - `advanced.database.validateSchema` is off because Better Auth expects `user.email_verified`
  *   and `user.image`, which the M01 data design deliberately omits (F-104).
  */
@@ -33,6 +34,8 @@ import { eq } from 'drizzle-orm';
 import { getEnv } from '@/platform/config/env';
 import { db } from '@/platform/db/client';
 import { accounts, sessions, users, verifications } from '@/platform/db/schema';
+import { hashCredential, verifyCredential } from './credential-hash';
+import { withSessionTokenDigest } from './session-token-store';
 import {
   sessionCookieMaxAgeSeconds,
   sessionExpiresAt,
@@ -62,15 +65,17 @@ export const auth = betterAuth({
   secret: env.AUTH_SECRET,
   baseURL: env.PUBLIC_SITE_URL,
 
-  database: drizzleAdapter(db, {
-    provider: 'pg',
-    schema: {
-      user: users,
-      session: sessions,
-      account: accounts,
-      verification: verifications,
-    },
-  }),
+  database: withSessionTokenDigest(
+    drizzleAdapter(db, {
+      provider: 'pg',
+      schema: {
+        user: users,
+        session: sessions,
+        account: accounts,
+        verification: verifications,
+      },
+    }),
+  ),
 
   advanced: {
     database: {
@@ -87,6 +92,10 @@ export const auth = betterAuth({
     enabled: true,
     // Teachers, admins and students are created by the admin module (C01-05), never by sign-up.
     disableSignUp: true,
+    password: {
+      hash: hashCredential,
+      verify: ({ hash, password }) => verifyCredential(hash, password),
+    },
   },
 
   user: {
@@ -122,6 +131,12 @@ export const auth = betterAuth({
       userAgent: 'user_agent',
       createdAt: 'created_at',
       updatedAt: 'updated_at',
+    },
+    additionalFields: {
+      // `sessions.revoked_at` (`AUTH-RBAC.md` section 2) is the platform's own revocation marker;
+      // the library does not know it. Declaring it here lets the guard read it from the session it
+      // already loads, instead of paying a second query on every request (F-106).
+      revokedAt: { type: 'date', required: false, input: false, fieldName: 'revoked_at' },
     },
   },
 
