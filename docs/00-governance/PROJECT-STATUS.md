@@ -58,13 +58,14 @@ Per-prompt gates G10 and G11 follow the same scheme and are enumerated in
 | `docs/09-specifications/` | specification templates + simulation spec instances | 4 + 8 | APPROVED (templates); 8 M03 instances DRAFT — 2026-12-07 |
 | `docs/10-tasks/` | task planning | 5 | APPROVED |
 | `docs/12-deployment/` | deployment | 7 | APPROVED |
-| `docs/13-reports/` | reports | 4 | `C00-01-SCAFFOLD-REPORT.md`, `C00-02-GOVERNANCE-AUDIT.md`, `C00-03-CI-EVIDENCE.md`, `C01-01-DB-AUTH-REPORT.md` DRAFT — 2026-12-14 |
+| `docs/13-reports/` | reports | 5 | `C00-01-SCAFFOLD-REPORT.md`, `C00-02-GOVERNANCE-AUDIT.md`, `C00-03-CI-EVIDENCE.md`, `C01-01-DB-AUTH-REPORT.md`, `C01-02-IDENTITY-REPORT.md` DRAFT — 2026-12-14 |
 | `modules/simulation/` | engine, harness, index | 11 source files | implemented 2026-12-07 |
 | `tests/unit/engine/` | engine unit tests | 13 files / 81 tests | green — 2026-12-07 |
 | `package.json` + `package-lock.json` | scaffold | 1 + 1 | created 2026-12-14 — exact pins, Node 24 `engines` |
 | `app/` + `components/ui/` | App Router shell + shadcn-API primitives | 4 + 3 | scaffold 2026-12-14 |
-| `platform/` | `config/{env,limits}`, `errors/app-error`, `obs/logger`, `db/{client,schema/index}`, `db/migrations/0001_lively_loki.sql`, `auth/{session-lifetime,server,client}` | 9 source files + 1 migration | scaffold 2026-12-14; M01 C01-01 added 2026-12-14 |
-| `tests/unit/platform/` + `tests/unit/governance/` + `tests/integration/` | platform, governance and import-boundary tests | 6 + 1 + 2 files / 22 + 4 + 4 tests | green 2026-12-14 — includes U-101, U-102 and the T01-002 schema-mapping test |
+| `platform/` | `config/{env,limits}`, `errors/app-error`, `obs/logger`, `db/{client,schema/index}`, `db/migrations/{0001_lively_loki,0001_rapid_la_nuit}.sql`, `auth/{session-lifetime,server,client,digest,session-token,credential-hash,session-token-store}` | 13 source files + 2 migrations | scaffold 2026-12-14; M01 C01-01 and C01-02 added 2026-12-14 |
+| `modules/identity/` | identity module | 5 source files | implemented 2026-12-14 — `schema`, `throttle`, `policy`, `service`, `index` (C01-02) |
+| `tests/unit/{platform,governance,identity}/` + `tests/integration/` | platform, governance, identity and integration tests | 6 + 1 + 4 + 3 files / 22 + 4 + 34 + 9 tests | green 2026-12-14 — includes U-101..U-106 and the T01-002 schema-mapping test; the identity integration rows pass against the disposable Neon branch and self-skip when no `DATABASE_URL` is set |
 | `.env.example` | environment template | 1 | created 2026-12-14 — eleven keys (three session lifetimes added by C01-01), two empty secrets, provider-key pattern commented |
 | `.github/workflows/ci.yml` | push pipeline | 1 | created 2026-12-14 — four jobs, local run green; first push pending |
 | Gate at exit | G4 — roadmap §6 says G2, superseded per plan decision (TASKS.md §M03) | SIGNED OFF 2026-12-07 — engine + harness chapters accepted; UI chapters C03-03..C03-05 deferred to the M00 scaffold |
@@ -122,18 +123,26 @@ M00 scaffold decision; they are tracked in `TASKS.md` as BLOCKED.
 Evidence reports: `C00-01-SCAFFOLD-REPORT.md`, `C00-02-GOVERNANCE-AUDIT.md`,
 `C00-03-CI-EVIDENCE.md`.
 
-## 7. M01 — Platform DB and Auth (C01-01, 2026-12-14)
+## 7. M01 — Platform DB and Auth (C01-01, C01-02, 2026-12-14)
 
 | Item | Status |
 | :--- | :--- |
-| T01-001 DB client and config | PARTIAL — `platform/db/client.ts` (Neon `Pool` + Drizzle, `server-only`), the M01 schema and the generated migration `0001_lively_loki`, the three session lifetimes in `platform/config/env.ts` and `platform/config/limits.ts`; `drizzle-kit generate` reports no drift. A live connection and `db:migrate` are NOT RUN — this environment has no `DATABASE_URL` |
-| T01-002 Better Auth configuration | PARTIAL — `platform/auth/{session-lifetime,server,client}.ts`: Drizzle adapter over the M01 tables, explicit logical-field mapping, per-role `expires_at`, `__Host-sid` cookie, username plugin, sign-up disabled. Argon2id hooks (F-103) and session-token digest at rest (F-102) belong to C01-02 |
+| T01-001 DB client and config | PARTIAL — `platform/db/client.ts` (Neon `Pool` + Drizzle, `server-only`), the M01 schema and the generated migrations `0001_lively_loki` (tables) and `0001_rapid_la_nuit` (throttle counter index); the three session lifetimes in `platform/config/env.ts` and `platform/config/limits.ts`. `npm run db:migrate` applied both migrations to a disposable Neon branch on 2026-12-14 and `drizzle-kit generate` reports no drift. The first apply attempt forced two corrections recorded below |
+| Migration corrections | DONE — the C01-01 migration could not run on any PostgreSQL: `users_reset_flag_consistency` used an `IMPLIES` operator that does not exist (`42601`, F-116) and no statement created the `citext` extension the identifier columns need (F-107). Both fixed in `platform/db/schema/index.ts`, `0001_lively_loki.sql` and `meta/0001_snapshot.json`, verified by applying them; `drizzle-kit generate` had reported "no schema changes" for the broken constraint, so generation alone is not evidence |
+| T01-002 Better Auth configuration | IMPLEMENTED — `platform/auth/{session-lifetime,server,client}.ts` with the C01-01 capability check resolved, plus the C01-02 closure of both findings it handed over: `credential-hash.ts` (Argon2id at the OWASP minimum parameters, `emailAndPassword.password` hooks) and `session-token-store.ts` (only the SHA-256 digest of a session token is stored; every lookup matches the digest) |
 | ADR-0004 capability check | RESOLVED — the username plugin authenticates a `users` row with `email = null` by `username_nisn` with a pluggable hash policy, so the conditional credential adapter is not needed (finding F-101) |
 | Schema divergence | RECORDED — Better Auth's expected schema has eight columns M01 omits (`user.emailVerified`, `user.image`, six `account` OAuth columns), so `advanced.database.validateSchema: false` is required (finding F-104) |
-| Tests | DONE — U-101 (env), U-102 (session lifetimes) and the T01-002 schema-mapping test; 107 unit + 4 integration tests green |
-| Gate at exit | G10 (M01) — plan set approved 2026-12-06; the chapter ran on the human build prompt. M01 is not complete: C01-02..C01-05 remain |
+| T01-003 identity module | IMPLEMENTED — `modules/identity/{schema,throttle,policy,service,index}.ts`: OP-AUTH-01..03 (student PIN, staff email, sign-out), the session guard, the sliding throttle and the Indonesian field messages |
+| T01-004 role guard | IMPLEMENTED — `requireRole` and `requireSession` in `modules/identity/policy.ts`: `AUTH_REQUIRED` for a missing, expired, revoked or inactive session; `FORBIDDEN` for a wrong role or a session that still owes a credential change |
+| T01-005 throttle | IMPLEMENTED — `modules/identity/throttle.ts`: ten-minute sliding window, five failures per identifier and twenty per address, `RATE_LIMITED` carrying `retry_after_seconds`; the identifier is stored case-folded and hashed, the address as a sixteen-hex truncated hash |
+| T01-012 counter index | IMPLEMENTED — `login_attempts_identifier_attempted_at_idx` counts the window; a UNIQUE constraint is unusable because the frozen design retains every attempt (F-113) |
+| Tests | PASS — unit: 24 files / 141 tests (U-103 6, U-104 11, U-105 12, U-106 5 new); integration: 3 files / 9 tests, all green against the disposable Neon branch (I-101, I-102, I-103, I-105 and the OP-AUTH-02 half included), and the same suite skips its 5 identity scenarios when no `DATABASE_URL` is set, which is what CI does today; typecheck and lint exit 0 |
+| Gate at exit | G10 (M01) — plan set approved 2026-12-06; the chapter ran on the human build prompt. M01 is not complete: C01-03..C01-05 remain |
 
-Evidence report: `C01-01-DB-AUTH-REPORT.md`.
+Task status words follow `TASKS.md` §1: a task reads `DONE` only once M01's Definition of Done is
+met, so the rows above say `IMPLEMENTED` for their chapter scope.
+
+Evidence reports: `C01-01-DB-AUTH-REPORT.md`, `C01-02-IDENTITY-REPORT.md`.
 
 ---
 

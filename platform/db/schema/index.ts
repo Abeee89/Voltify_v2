@@ -82,7 +82,13 @@ export const users = pgTable(
       sql`((${table.role} = 'student') = (${table.username_nisn} IS NOT NULL)) AND ((${table.role} <> 'student') = (${table.email} IS NOT NULL))`,
     ),
     check('users_username_shape', sql`${table.username_nisn} ~ '^[A-Za-z0-9]{6,20}$'`),
-    check('users_reset_flag_consistency', sql`(${table.status} = 'reset_required') IMPLIES ${table.must_change_credential}`),
+    // `DATABASE-CONSTRAINTS.md` section 2 reads "status = 'reset_required' implies
+    // must_change_credential"; SQL has no `IMPLIES` operator, so the implication is the
+    // disjunction. Both columns are NOT NULL, which makes the two forms equivalent (F-116).
+    check(
+      'users_reset_flag_consistency',
+      sql`(${table.status} <> 'reset_required') OR ${table.must_change_credential}`,
+    ),
   ],
 );
 

@@ -75,9 +75,9 @@ const timestamp = z
   .transform((value) => new Date(value))
   .refine((value) => !Number.isNaN(value.getTime()), { message: 'invalid timestamp' });
 
-const optionalTimestamp = z
-  .union([timestamp, z.null(), z.undefined()])
-  .transform((value) => value ?? undefined);
+// `nullish()`, not a union with `z.undefined()`: an absent key is only allowed by the optional
+// marker, so `AUTH_REQUIRED` would be the answer to every live session.
+const optionalTimestamp = timestamp.nullish().transform((value) => value ?? undefined);
 
 /**
  * The resolved session of `auth.api.getSession`, as far as the guard reads it. A payload that does

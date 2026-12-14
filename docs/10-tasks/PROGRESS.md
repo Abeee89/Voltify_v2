@@ -12,7 +12,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | Milestone | Status | Next action | Blocked by |
 | :--- | :--- | :--- | :--- |
 | M00 | IN PROGRESS — C00-01..C00-03 implemented 2026-12-14 | milestone closure: prompt 14 → G11 | G10 (M00) record still OPEN in §2 |
-| M01 | IN PROGRESS — C01-01 implemented 2026-12-14 | C01-02 (identity module) after the human issues its build prompt | nothing for C01-01; C01-02 needs a `DATABASE_URL` for its integration tests |
+| M01 | IN PROGRESS — C01-01 and C01-02 implemented 2026-12-14 | C01-03 (credential reset and change) after the human issues its build prompt | nothing for C01-01/C01-02; CI still skips the identity integration rows because the pipeline carries no database secret |
 | M02 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M03 | DONE (engine chapters) — UI chapters deferred | engine + harness chapters accepted at G4 (signoff 2026-12-07); C03-03..C03-05 move with the M00 scaffold | M00 C00-01 scaffold for the UI chapters |
 | M04 | NOT STARTED | prompt 9 plan after G9 | G9; `BLK-003` for production provider |
@@ -36,7 +36,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | G9 | CLOSED — approved 2026-12-06 | `docs/11-quality/`, `docs/12-deployment/` (prompt 8) |
 | G10 (M00) | OPEN — raised 2026-12-06, awaiting human decision | `docs/10-tasks/milestones/M00/` (prompt 9) |
 | G10 (M03) | CLOSED — signed off 2026-12-07 | engine + harness chapters accepted at the human G4 decision; UI chapters C03-03..C03-05 deferred to the M00 scaffold (see §3) |
-| G10 (M01) | CLOSED — plan set `Status: APPROVED` 2026-12-06; the human issued the C01-01 build prompt 2026-12-14 | `docs/10-tasks/milestones/M01/` (prompt 9) |
+| G10 (M01) | CLOSED — plan set `Status: APPROVED` 2026-12-06; the human issued the C01-01 and C01-02 build prompts 2026-12-14 | `docs/10-tasks/milestones/M01/` (prompt 9) |
 | G11 | NOT YET RAISED | `docs/13-reports/` closure reports (prompt 14) |
 
 ## 3. Current Position
@@ -97,12 +97,31 @@ the shipped configuration to prove every logical field maps to an M01 column (re
 (F-103), session-token digest at rest (F-102), the `revoked_at` policy (F-106). No migration has
 been applied to a Neon branch yet (no `DATABASE_URL` in this environment).
 
+Chapter C01-02 (identity module) followed on the same day and closed the three findings C01-01
+handed over: `platform/auth/credential-hash.ts` hashes PINs and passwords with Argon2id through
+the library's `emailAndPassword.password` hooks (F-103), `platform/auth/session-token-store.ts`
+wraps the Drizzle adapter so that only a SHA-256 digest of each session token reaches the
+database (F-102), and `modules/identity/policy.ts` treats `sessions.revoked_at` as the session
+revocation marker (F-106). The chapter also delivered the sign-in and sign-out operations
+(OP-AUTH-01..03) in `modules/identity/service.ts`, the sliding throttle over `login_attempts` in
+`modules/identity/throttle.ts`, the transport schemas in `modules/identity/schema.ts` and the
+counter index migration `0001_rapid_la_nuit`. Evidence: typecheck and lint clean, 141 unit tests
+green (34 new: U-103..U-106), and then, against the disposable Neon branch the human supplied,
+`npm run db:migrate` applied both migrations and `npm run test:integration` passed 9 of 9 —
+including I-101, I-102, I-103, I-105 and the OP-AUTH-02 case of the new
+`tests/integration/identity-signin.test.ts`, which self-skips when no `DATABASE_URL` is set (today's
+CI behaviour). The first apply attempt also exposed two C01-01 defects that only PostgreSQL can
+catch — an `IMPLIES` operator in a check constraint and the missing `CREATE EXTENSION "citext"`
+(F-116, F-107) — both corrected in the schema, the migration and its snapshot (report:
+`docs/13-reports/C01-02-IDENTITY-REPORT.md`).
+
 ## 4. Next Actions
 
 1. Close M00 with prompt 14 → G11 (all three chapters implemented; the first push turns
    `AC-06` from PARTIAL to PASS). Then plan M01 (prompt 9) → G10.
-2. Implement C01-02 (identity module: credentials, sessions, revocation, throttle) on top of
-   C01-01; it closes F-102, F-103 and F-106 and needs a `DATABASE_URL` for its integration tests.
+2. Implement C01-03 (credential reset and change: temporary credential, `must_change_credential`
+   gate, `action:auth.*` reset) on top of C01-02; its I-104/I-106 rows need a database too, and the
+   disposable branch should become a repository secret so the pipeline stops skipping them.
 3. M03 follow-up, now unblocked by C00-01: implement C03-03..C03-05 (page shell, scene
    components, controls, formula panel, modes, hazard overlay, version chip), re-open the
    deferred tasks, then run the e2e and frame-trace obligations.

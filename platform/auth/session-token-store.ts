@@ -22,6 +22,14 @@ import { digestSessionToken, mintSessionToken, normalizeSessionTokenKey } from '
  *
  * Only the `session` model is touched. `verification` tokens (C01-03) and account credentials
  * (Argon2id, `credential-hash.ts`) have their own paths.
+ *
+ * F-112 (`docs/13-reports/C01-02-IDENTITY-REPORT.md`): the in-memory adapter implements
+ * transactions by handing the callback a *fresh* adapter over a clone of its store, which the
+ * library then puts in async storage, so an outer wrapper like this one is bypassed for every write
+ * made inside an API call. The Drizzle adapter declares no transaction implementation, so
+ * `createAsIsTransaction` passes the adapter through and this wrapper is in the production path.
+ * Consequence for tests: a wrapper invariant must be proven against the real adapter (U-103 calls
+ * `auth.$context.adapter` directly, I-105 compares the cookie token with `sessions.token_hash`).
  */
 const SESSION_MODEL = 'session';
 const TOKEN_FIELD = 'token';

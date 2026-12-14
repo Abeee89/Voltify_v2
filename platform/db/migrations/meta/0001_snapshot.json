@@ -966,7 +966,7 @@
         },
         "users_reset_flag_consistency": {
           "name": "users_reset_flag_consistency",
-          "value": "(\"users\".\"status\" = 'reset_required') IMPLIES \"users\".\"must_change_credential\""
+          "value": "(\"users\".\"status\" <> 'reset_required') OR \"users\".\"must_change_credential\""
         }
       },
       "isRLSEnabled": false

@@ -60,7 +60,7 @@ Each module exposes a small surface from `modules/<name>/index.ts`; everything e
 
 | Module | Public functions (signature intent) |
 | :--- | :--- |
-| `identity` | `requireRole(role)`, `getSession()`, `signInWithCredentials()`, `resetCredential()`, `setCredentialPolicy()` |
+| `identity` | `requireRole(role)`, `getSession()`, `signInWithCredentials()`, `resetCredential()`, `setCredentialPolicy()` — as built in C01-02: `requireRole`, `requireSession`, `signInStudent`, `signInStaff` (OP-AUTH-01/02), `signOut` (OP-AUTH-03), `assertSignInAllowed`, `actorFromSession`, `homePathForRole`; the reset pair belongs to C01-03 |
 | `classes` | `createClass()`, `rotateJoinCode()`, `joinByCode()`, `listRoster()`, `removeEnrollment()`, `isEnrolled(studentId, classId)` |
 | `learning` | `listModulesForStudent()`, `getModuleForStudent()`, `saveModule()`, `publishModule()`, `getModuleSequence()` |
 | `simulation` | `compute<Sim>(input)` per simulation, `clampParams()`, `toSnapshot()` |

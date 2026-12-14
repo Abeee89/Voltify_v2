@@ -1,3 +1,7 @@
+-- `DATA-DICTIONARY.md` section 2 makes the identifier columns `citext`. The extension is bundled
+-- with Neon but is not created by default, so the migration creates it before the tables that use
+-- it (F-107).
+CREATE EXTENSION IF NOT EXISTS "citext";--> statement-breakpoint
 CREATE TYPE "public"."user_role" AS ENUM('admin', 'teacher', 'student');--> statement-breakpoint
 CREATE TYPE "public"."user_status" AS ENUM('active', 'inactive', 'reset_required');--> statement-breakpoint
 CREATE TABLE "academic_years" (
@@ -102,7 +106,7 @@ CREATE TABLE "users" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "users_identifier_matches_role" CHECK ((("users"."role" = 'student') = ("users"."username_nisn" IS NOT NULL)) AND (("users"."role" <> 'student') = ("users"."email" IS NOT NULL))),
 	CONSTRAINT "users_username_shape" CHECK ("users"."username_nisn" ~ '^[A-Za-z0-9]{6,20}$'),
-	CONSTRAINT "users_reset_flag_consistency" CHECK (("users"."status" = 'reset_required') IMPLIES "users"."must_change_credential")
+	CONSTRAINT "users_reset_flag_consistency" CHECK (("users"."status" <> 'reset_required') OR "users"."must_change_credential")
 );
 --> statement-breakpoint
 CREATE TABLE "verifications" (

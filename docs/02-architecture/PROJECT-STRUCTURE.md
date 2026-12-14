@@ -51,7 +51,7 @@ Square brackets in the tree are Next.js dynamic route segments, not documentatio
 │  ├─ tutor/                     floating panel, message list
 │  └─ charts/                    heatmap and progress visuals
 ├─ modules/
-│  ├─ identity/{service,schema,policy,index}.ts
+│  ├─ identity/{service,schema,policy,throttle,index}.ts
 │  ├─ classes/{service,schema,index}.ts
 │  ├─ learning/{service,schema,index}.ts
 │  ├─ simulation/
@@ -69,7 +69,7 @@ Square brackets in the tree are Next.js dynamic route segments, not documentatio
 │  └─ admin/{service,schema,index}.ts
 ├─ platform/
 │  ├─ db/{client.ts,schema/,migrations/}   Drizzle schema and generated migrations
-│  ├─ auth/{server.ts,client.ts}           Better Auth configuration
+│  ├─ auth/                               Better Auth configuration and credential primitives
 │  ├─ ai/{providers/,prompts/}             adapters and versioned prompt templates
 │  ├─ config/{env.ts,limits.ts}            validated environment access
 │  ├─ obs/{logger.ts,request-id.ts}

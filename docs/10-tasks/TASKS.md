@@ -20,18 +20,18 @@ is DONE only when its milestone's Definition of Done is met).
 | T00-001 | M00 | Repository scaffold (Next.js, TS, Tailwind, shadcn/ui) | — | IN PROGRESS |
 | T00-002 | M00 | Governance skeleton `docs/00-governance/` (6 docs) | — | IN PROGRESS |
 | T00-003 | M00 | CI pipeline shell (typecheck, lint, unit, build) | — | IN PROGRESS |
-| T01-001 | M01 | Platform DB client and config (`platform/db`, `platform/config`) | FR-AUTH-004 | IN PROGRESS — C01-01: client, M01 schema, migration `0001_lively_loki`, `config/limits.ts`; live connection NOT RUN (no `DATABASE_URL`) |
-| T01-002 | M01 | Better Auth configuration (`platform/auth`) | FR-AUTH-001, 004 | IN PROGRESS — C01-01: capability check resolved, no adapter; Argon2id (F-103) and token digest (F-102) are C01-02 |
-| T01-003 | M01 | Identity module: credentials, sessions, revocation | FR-AUTH-001–007 | OPEN |
-| T01-004 | M01 | Role matrix and `requireRole` guard | FR-AUTH-005 | OPEN |
-| T01-005 | M01 | Throttling and lockout via `login_attempts` | FR-AUTH-007 | OPEN |
+| T01-001 | M01 | Platform DB client and config (`platform/db`, `platform/config`) | FR-AUTH-004 | IN PROGRESS — C01-01: client, M01 schema, migration `0001_lively_loki`, `config/limits.ts`; C01-02 applied both migrations to a disposable Neon branch 2026-12-14 and corrected the two defects the first apply exposed (F-107 `citext`, F-116 `IMPLIES`) |
+| T01-002 | M01 | Better Auth configuration (`platform/auth`) | FR-AUTH-001, 004 | IN PROGRESS — C01-01: capability check resolved, no adapter; C01-02 closed Argon2id hashing (F-103) and the session-token digest at rest (F-102) through `platform/auth/{credential-hash,session-token-store}.ts` |
+| T01-003 | M01 | Identity module: credentials, sessions, revocation | FR-AUTH-001–007 | IN PROGRESS — C01-02: `modules/identity/{service,schema,policy,index}.ts`; U-103..U-106 green and I-101, I-102, I-103, I-105 green against the disposable Neon branch, skipped when no `DATABASE_URL` is set |
+| T01-004 | M01 | Role matrix and `requireRole` guard | FR-AUTH-005 | IN PROGRESS — C01-02: `policy.ts` (`requireRole`, `requireSession`, `ROLE_HOME`, revoked/expired/inactive → `AUTH_REQUIRED`, wrong role → `FORBIDDEN`); U-105 green and the I-101/I-102 guard halves green on the branch |
+| T01-005 | M01 | Throttling and lockout via `login_attempts` | FR-AUTH-007 | IN PROGRESS — C01-02: `throttle.ts` sliding ten-minute window (five per identifier, twenty per address), `RATE_LIMITED` with `retry_after_seconds`; U-104 green and I-103 green on the branch (five retained rows, no plaintext identifier) |
 | T01-006 | M01 | Credential reset and change (incl. `must_change_credential`) | FR-AUTH-006 | OPEN |
 | T01-007 | M01 | Classes module: create, join code, enrollment, roster, rotate | FR-CLASS-001–007 | OPEN |
 | T01-008 | M01 | Admin account lifecycle (create/deactivate/reactivate, PIN reset) | FR-ADMIN-001, 002 | OPEN |
 | T01-009 | M01 | Sign-in screens (staff + student) | FR-AUTH-001, 002 | OPEN |
 | T01-010 | M01 | Class-join screen (`/gabung`) | FR-AUTH-003 | OPEN |
 | T01-011 | M01 | Seeds: teacher, admin, two students, one class | FR-CLASS-001 | OPEN |
-| T01-012 | M01 | Modal: login_attempts unique per identifier+window | FR-AUTH-007 | OPEN |
+| T01-012 | M01 | Modal: login_attempts unique per identifier+window | FR-AUTH-007 | IN PROGRESS — C01-02: the window is counted over an append-only table by `login_attempts_identifier_attempted_at_idx` (migration `0001_rapid_la_nuit`, applied to the branch); a UNIQUE constraint is not usable because the frozen design retains every row (F-113) |
 | T02-001 | M02 | Learning module: module entity, sections, objectives | FR-LEARN-001, 002 | OPEN |
 | T02-002 | M02 | CP mapping service (`admin.upsertCpMapping`) | FR-ADMIN-003 | OPEN |
 | T02-003 | M02 | Teacher module authoring UI (draft/save/preview) | FR-LEARN-006 | OPEN |
