@@ -12,7 +12,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | Milestone | Status | Next action | Blocked by |
 | :--- | :--- | :--- | :--- |
 | M00 | IN PROGRESS — C00-01..C00-03 implemented 2026-12-14 | milestone closure: prompt 14 → G11 | G10 (M00) record still OPEN in §2 |
-| M01 | IN PROGRESS — C01-01 and C01-02 implemented 2026-12-14 | C01-03 (credential reset and change) after the human issues its build prompt | nothing for C01-01/C01-02; CI still skips the identity integration rows because the pipeline carries no database secret |
+| M01 | IN PROGRESS — C01-01..C01-03 implemented 2026-12-14 | C01-04 (classes) after the human issues its build prompt | C01-01..C01-03 need nothing; CI still skips the identity integration rows because the pipeline carries no database secret |
 | M02 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M03 | DONE (engine chapters) — UI chapters deferred | engine + harness chapters accepted at G4 (signoff 2026-12-07); C03-03..C03-05 move with the M00 scaffold | M00 C00-01 scaffold for the UI chapters |
 | M04 | NOT STARTED | prompt 9 plan after G9 | G9; `BLK-003` for production provider |
@@ -115,13 +115,33 @@ catch — an `IMPLIES` operator in a check constraint and the missing `CREATE EX
 (F-116, F-107) — both corrected in the schema, the migration and its snapshot (report:
 `docs/13-reports/C01-02-IDENTITY-REPORT.md`).
 
+Chapter C01-03 (credential reset and change) completed the authentication surface on the same day:
+`requestReset` (OP-AUTH-04) writes the single-use `verifications` row that the three-per-hour limit
+counts and answers `accepted: true` for a known and an unknown identifier alike; `confirmReset`
+(OP-AUTH-05) claims the token inside one transaction (`used_at IS NULL` and a live fifteen-minute
+expiry in the predicate), installs the new secret under the account's role floor, revokes every
+session of the account and sets `must_change_credential`; `changeCredential` (OP-AUTH-06) verifies
+the current secret, replaces the hash, clears the flag (leaving `reset_required` for `active`),
+revokes every other session, and stays reachable while the flag is set — the guard already refused
+every other operation with `FORBIDDEN`, so A-08's gate needed only `requireSessionActor` as its
+seam. The chapter also named the two screens UF-13 had left unnamed (`/reset-sandi`,
+`/ganti-sandi`) in `SITEMAP.md`, `USER-FLOW.md` and `PROJECT-STRUCTURE.md`, closing F-110, and
+corrected `verifications.identifier` to `citext` per the frozen dictionary (F-120), which needed a
+migration whose `ALTER` `drizzle-kit` had generated with a schema-qualified type name (F-121).
+Evidence: typecheck and lint clean, 160 unit tests green (19 new), and `npm run test:integration`
+passed 13 of 13 against the disposable branch, including I-104 (double confirmation), I-105 (the
+other device ends) and I-106 (the flag blocks until the change, then clears). No mail provider is
+approved in M01, so a requested token has no delivery channel yet (F-118): the reset is exercised by
+issuing the row the way a delivery client would. Report:
+`docs/13-reports/C01-03-IDENTITY-CREDENTIAL-REPORT.md`.
+
 ## 4. Next Actions
 
 1. Close M00 with prompt 14 → G11 (all three chapters implemented; the first push turns
    `AC-06` from PARTIAL to PASS). Then plan M01 (prompt 9) → G10.
-2. Implement C01-03 (credential reset and change: temporary credential, `must_change_credential`
-   gate, `action:auth.*` reset) on top of C01-02; its I-104/I-106 rows need a database too, and the
-   disposable branch should become a repository secret so the pipeline stops skipping them.
+2. Implement C01-04 (classes: create, join code, enrollment, roster, rotate) on top of C01-02's
+   guards; its I-108/I-109 rows need a database too, and the disposable branch should become a
+   repository secret so the pipeline stops skipping the identity and class integration rows.
 3. M03 follow-up, now unblocked by C00-01: implement C03-03..C03-05 (page shell, scene
    components, controls, formula panel, modes, hazard overlay, version chip), re-open the
    deferred tasks, then run the e2e and frame-trace obligations.

@@ -58,14 +58,14 @@ Per-prompt gates G10 and G11 follow the same scheme and are enumerated in
 | `docs/09-specifications/` | specification templates + simulation spec instances | 4 + 8 | APPROVED (templates); 8 M03 instances DRAFT — 2026-12-07 |
 | `docs/10-tasks/` | task planning | 5 | APPROVED |
 | `docs/12-deployment/` | deployment | 7 | APPROVED |
-| `docs/13-reports/` | reports | 5 | `C00-01-SCAFFOLD-REPORT.md`, `C00-02-GOVERNANCE-AUDIT.md`, `C00-03-CI-EVIDENCE.md`, `C01-01-DB-AUTH-REPORT.md`, `C01-02-IDENTITY-REPORT.md` DRAFT — 2026-12-14 |
+| `docs/13-reports/` | reports | 6 | `C00-01-SCAFFOLD-REPORT.md`, `C00-02-GOVERNANCE-AUDIT.md`, `C00-03-CI-EVIDENCE.md`, `C01-01-DB-AUTH-REPORT.md`, `C01-02-IDENTITY-REPORT.md`, `C01-03-IDENTITY-CREDENTIAL-REPORT.md` DRAFT — 2026-12-14 |
 | `modules/simulation/` | engine, harness, index | 11 source files | implemented 2026-12-07 |
 | `tests/unit/engine/` | engine unit tests | 13 files / 81 tests | green — 2026-12-07 |
 | `package.json` + `package-lock.json` | scaffold | 1 + 1 | created 2026-12-14 — exact pins, Node 24 `engines` |
 | `app/` + `components/ui/` | App Router shell + shadcn-API primitives | 4 + 3 | scaffold 2026-12-14 |
-| `platform/` | `config/{env,limits}`, `errors/app-error`, `obs/logger`, `db/{client,schema/index}`, `db/migrations/{0001_lively_loki,0001_rapid_la_nuit}.sql`, `auth/{session-lifetime,server,client,digest,session-token,credential-hash,session-token-store}` | 13 source files + 2 migrations | scaffold 2026-12-14; M01 C01-01 and C01-02 added 2026-12-14 |
-| `modules/identity/` | identity module | 5 source files | implemented 2026-12-14 — `schema`, `throttle`, `policy`, `service`, `index` (C01-02) |
-| `tests/unit/{platform,governance,identity}/` + `tests/integration/` | platform, governance, identity and integration tests | 6 + 1 + 4 + 3 files / 22 + 4 + 34 + 9 tests | green 2026-12-14 — includes U-101..U-106 and the T01-002 schema-mapping test; the identity integration rows pass against the disposable Neon branch and self-skip when no `DATABASE_URL` is set |
+| `platform/` | `config/{env,limits}`, `errors/app-error`, `obs/logger`, `db/{client,schema/index}`, `db/migrations/{0001_lively_loki,0001_rapid_la_nuit,0002_faithful_joshua_kane}.sql`, `auth/{session-lifetime,server,client,digest,session-token,opaque-token,credential-hash,session-token-store}` | 14 source files + 3 migrations | scaffold 2026-12-14; M01 C01-01..C01-03 added 2026-12-14 |
+| `modules/identity/` | identity module | 5 source files | implemented 2026-12-14 — `schema`, `throttle`, `policy`, `service`, `index` (C01-02, extended by C01-03) |
+| `tests/unit/{platform,governance,identity}/` + `tests/integration/` | platform, governance, identity and integration tests | 6 + 1 + 6 + 4 files / 22 + 4 + 53 + 13 tests | green 2026-12-14 — includes U-101..U-106, the T01-002 schema-mapping test and C01-03's schema/token files; the identity integration rows pass against the disposable Neon branch and self-skip when no `DATABASE_URL` is set |
 | `.env.example` | environment template | 1 | created 2026-12-14 — eleven keys (three session lifetimes added by C01-01), two empty secrets, provider-key pattern commented |
 | `.github/workflows/ci.yml` | push pipeline | 1 | created 2026-12-14 — four jobs, local run green; first push pending |
 | Gate at exit | G4 — roadmap §6 says G2, superseded per plan decision (TASKS.md §M03) | SIGNED OFF 2026-12-07 — engine + harness chapters accepted; UI chapters C03-03..C03-05 deferred to the M00 scaffold |
@@ -123,7 +123,7 @@ M00 scaffold decision; they are tracked in `TASKS.md` as BLOCKED.
 Evidence reports: `C00-01-SCAFFOLD-REPORT.md`, `C00-02-GOVERNANCE-AUDIT.md`,
 `C00-03-CI-EVIDENCE.md`.
 
-## 7. M01 — Platform DB and Auth (C01-01, C01-02, 2026-12-14)
+## 7. M01 — Platform DB and Auth (C01-01, C01-02, C01-03, 2026-12-14)
 
 | Item | Status |
 | :--- | :--- |
@@ -136,13 +136,16 @@ Evidence reports: `C00-01-SCAFFOLD-REPORT.md`, `C00-02-GOVERNANCE-AUDIT.md`,
 | T01-004 role guard | IMPLEMENTED — `requireRole` and `requireSession` in `modules/identity/policy.ts`: `AUTH_REQUIRED` for a missing, expired, revoked or inactive session; `FORBIDDEN` for a wrong role or a session that still owes a credential change |
 | T01-005 throttle | IMPLEMENTED — `modules/identity/throttle.ts`: ten-minute sliding window, five failures per identifier and twenty per address, `RATE_LIMITED` carrying `retry_after_seconds`; the identifier is stored case-folded and hashed, the address as a sixteen-hex truncated hash |
 | T01-012 counter index | IMPLEMENTED — `login_attempts_identifier_attempted_at_idx` counts the window; a UNIQUE constraint is unusable because the frozen design retains every attempt (F-113) |
-| Tests | PASS — unit: 24 files / 141 tests (U-103 6, U-104 11, U-105 12, U-106 5 new); integration: 3 files / 9 tests, all green against the disposable Neon branch (I-101, I-102, I-103, I-105 and the OP-AUTH-02 half included), and the same suite skips its 5 identity scenarios when no `DATABASE_URL` is set, which is what CI does today; typecheck and lint exit 0 |
-| Gate at exit | G10 (M01) — plan set approved 2026-12-06; the chapter ran on the human build prompt. M01 is not complete: C01-03..C01-05 remain |
+| T01-006 reset and change | IMPLEMENTED — `modules/identity/service.ts`: `requestReset` (OP-AUTH-04: three per identifier per hour counted over the `verifications` rows, `accepted: true` for a known and an unknown identifier alike), `confirmReset` (OP-AUTH-05: the single-use token claimed by the transaction's own predicate, fifteen-minute expiry, new secret under the account's role floor, every session of the account revoked, the flag set) and `changeCredential` (OP-AUTH-06: own account, per-role floor, flag cleared, `reset_required` left for `active`, every other session revoked); A-08's gate was already `decideGuard`, so the chapter added `requireSessionActor` as the seam for the one write that stays open |
+| `verifications` corrections | DONE — `verifications.identifier` was `text` while `DATA-DICTIONARY.md` §2 declares `citext` (F-120), and `drizzle-kit generate` writes `"undefined"."citext"` for a `customType` column inside an `ALTER` (F-121). Migration `0002_faithful_joshua_kane` was generated, its statement corrected by hand to `SET DATA TYPE citext USING "identifier"::citext`, applied to the branch (three rows in `drizzle.__drizzle_migrations`) and followed by a `db:generate` that reports no drift |
+| Tests | PASS — unit: 26 files / 160 tests (U-103 6, U-104 13, U-105 12, U-106 5, plus C01-03's 12 schema, 4 token and 3 reset-rule cases); integration: 4 files / 13 tests, all green against the disposable Neon branch (I-101..I-105, I-106 and OP-AUTH-01..06), and the same suite skips its 9 identity scenarios when no `DATABASE_URL` is set (4 tests still run), which is what CI does today; typecheck and lint exit 0 |
+| Gate at exit | G10 (M01) — plan set approved 2026-12-06; the chapters ran on the human build prompts. M01 is not complete: C01-04 and C01-05 remain |
 
 Task status words follow `TASKS.md` §1: a task reads `DONE` only once M01's Definition of Done is
 met, so the rows above say `IMPLEMENTED` for their chapter scope.
 
-Evidence reports: `C01-01-DB-AUTH-REPORT.md`, `C01-02-IDENTITY-REPORT.md`.
+Evidence reports: `C01-01-DB-AUTH-REPORT.md`, `C01-02-IDENTITY-REPORT.md`,
+`C01-03-IDENTITY-CREDENTIAL-REPORT.md`.
 
 ---
 

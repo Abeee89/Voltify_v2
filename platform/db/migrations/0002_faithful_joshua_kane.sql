@@ -1,0 +1,12 @@
+-- `DATA-DICTIONARY.md` section 2 declares `verifications.identifier` as `citext` ("Username or email
+-- the reset was issued for"): the confirmation lookup of `confirmReset` must match the email or NISN
+-- the user typed without regard to case. C01-01 wrote the column as `text`; C01-03 corrects it
+-- (F-120).
+--
+-- The statement is written by hand: `drizzle-kit generate` emits
+-- `ALTER TABLE "verifications" ALTER COLUMN "identifier" SET DATA TYPE "undefined"."citext"` for a
+-- Drizzle `customType` column, because the generated snapshot carries no schema for it (F-121). The
+-- snapshot itself records `"type": "citext"` and stays as generated, so a later `db:generate`
+-- reports no drift. `USING` makes the conversion explicit: existing values are cast, and every
+-- value the column can hold today is castable text.
+ALTER TABLE "verifications" ALTER COLUMN "identifier" SET DATA TYPE citext USING "identifier"::citext;

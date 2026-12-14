@@ -152,7 +152,10 @@ export const verifications = pgTable(
   'verifications',
   {
     id: uuid('id').defaultRandom().primaryKey(),
-    identifier: text('identifier').notNull(),
+    // `DATA-DICTIONARY.md` section 2 gives this column `citext`: it holds the identifier the reset
+    // was issued for, and the confirmation lookup must match the case-insensitive email or NISN the
+    // user typed. C01-01 wrote `text`; C01-03 corrects it (F-120).
+    identifier: citextColumn('identifier').notNull(),
     token_hash: text('token_hash').notNull(),
     purpose: text('purpose').notNull().default('credential_reset'),
     expires_at: timestamp('expires_at', { withTimezone: true }).notNull(),

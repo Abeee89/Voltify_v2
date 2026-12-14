@@ -20,6 +20,8 @@ read identifier of its own (§4).
 | `/masuk` | `(public)`, minimal shell | RD-AUTH-01 | anon | anon | anon |
 | `/siswa/masuk` | `(public)`, minimal shell | RD-AUTH-01 | anon | anon | anon |
 | `/gabung` | `(public)`, minimal shell | — | no | no | yes |
+| `/reset-sandi` | `(public)`, minimal shell | — | anon | anon | anon |
+| `/ganti-sandi` | `(public)`, minimal shell | — | yes | yes | yes |
 | `/siswa` | `(student)`, student shell | RD-CLASS-02 | no | no | yes |
 | `/siswa/modul/[moduleId]` | `(student)`, student shell | RD-LEARN-01 | no | no | yes |
 | `/siswa/simulasi/[simId]` | `(student)`, student shell | RD-SIM-01 | no | no | yes |
@@ -109,8 +111,10 @@ server entry point without opening the code.
 
 | Page | Form posts to | Read source |
 | :--- | :--- | :--- |
-| `/masuk` | `OP-AUTH-02` | — |
+| `/masuk` | `OP-AUTH-02`, `OP-AUTH-04` | — |
 | `/siswa/masuk` | `OP-AUTH-01` | — |
+| `/reset-sandi` | `OP-AUTH-05` | — |
+| `/ganti-sandi` | `OP-AUTH-06` | — |
 | `/gabung` | `OP-CLASS-06` | — |
 | `/siswa` | — | reads progress and the enrollment list of RD-CLASS-02 |
 | `/siswa/modul/[moduleId]` | `OP-ANALYTICS-01`, `OP-EXTRA-01` | module content of RD-LEARN-01 |
@@ -171,4 +175,4 @@ matching group.
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-05
+Last Updated: 2026-12-14

@@ -60,7 +60,7 @@ Each module exposes a small surface from `modules/<name>/index.ts`; everything e
 
 | Module | Public functions (signature intent) |
 | :--- | :--- |
-| `identity` | `requireRole(role)`, `getSession()`, `signInWithCredentials()`, `resetCredential()`, `setCredentialPolicy()` — as built in C01-02: `requireRole`, `requireSession`, `signInStudent`, `signInStaff` (OP-AUTH-01/02), `signOut` (OP-AUTH-03), `assertSignInAllowed`, `actorFromSession`, `homePathForRole`; the reset pair belongs to C01-03 |
+| `identity` | `requireRole(role)`, `getSession()`, `signInWithCredentials()`, `resetCredential()`, `setCredentialPolicy()` — as built: `requireRole`, `requireSession`, `requireSessionActor` (guards), `signInStudent`, `signInStaff` (OP-AUTH-01/02), `signOut` (OP-AUTH-03), `requestReset`, `confirmReset` (OP-AUTH-04/05), `changeCredential` (OP-AUTH-06), `assertSignInAllowed`, `assertResetRequestAllowed`, `actorFromSession`, `homePathForRole`, `CHANGE_CREDENTIAL_PATH`, `RESET_CREDENTIAL_PATH` |
 | `classes` | `createClass()`, `rotateJoinCode()`, `joinByCode()`, `listRoster()`, `removeEnrollment()`, `isEnrolled(studentId, classId)` |
 | `learning` | `listModulesForStudent()`, `getModuleForStudent()`, `saveModule()`, `publishModule()`, `getModuleSequence()` |
 | `simulation` | `compute<Sim>(input)` per simulation, `clampParams()`, `toSnapshot()` |
@@ -110,4 +110,4 @@ a browser and keeps the guard in one place per entry point.
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-05
+Last Updated: 2026-12-14

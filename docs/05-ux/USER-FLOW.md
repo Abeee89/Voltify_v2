@@ -163,11 +163,11 @@ Related: `SITEMAP.md` (routes and navigation), `WIREFRAME-SPEC.md` (layout of ea
 
 | Step | Screen | User action | Result or state |
 | :--- | :--- | :--- | :--- |
-| 1 | `/masuk` | Presses `Lupa kata sandi` | A form asks for the identifier; `OP-AUTH-04` always answers that the request was accepted |
-| 2 | Reset screen | Opens the tokenised link | The token is consumed on confirmation only, so a reload does not burn it |
-| 3 | Reset screen | Enters and confirms a new secret | `OP-AUTH-05` revokes every other session and redirects to sign-in |
-| 4 | Forced-change screen | Signs in with a temporary secret | Only the change-credential form is reachable; every other navigation item is disabled with an explanation |
-| 5 | Forced-change screen | Sets a new secret | `OP-AUTH-06` clears `must_change_credential` and redirects to the role home |
+| 1 | `/masuk` | Presses `Lupa kata sandi` | A form asks for the identifier; `OP-AUTH-04` always answers that the request was accepted, and refuses the fourth request of an hour with the wait in seconds |
+| 2 | `/reset-sandi` | Opens the tokenised link | The token is consumed on confirmation only, so a reload does not burn it; a used or expired link is refused with `VALIDATION_FAILED` |
+| 3 | `/reset-sandi` | Enters and confirms a new secret | `OP-AUTH-05` revokes every session of the account and redirects to `/masuk`; the new secret must be changed again at the next sign-in |
+| 4 | `/ganti-sandi` | Signs in with the secret the reset installed | Only the change-credential form is reachable; every other navigation item is disabled with an explanation, and `FORBIDDEN` answers every operation but sign-out and this change |
+| 5 | `/ganti-sandi` | Sets a new secret | `OP-AUTH-06` clears `must_change_credential`, ends every other session of the account, and the screen returns to the role home |
 
 ## 3. Cross-Flow States
 
@@ -185,4 +185,4 @@ Related: `SITEMAP.md` (routes and navigation), `WIREFRAME-SPEC.md` (layout of ea
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-05
+Last Updated: 2026-12-14

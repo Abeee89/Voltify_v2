@@ -3,7 +3,7 @@ import { and, asc, desc, eq, gt } from 'drizzle-orm';
 import { sha256Hex } from '@/platform/auth/digest';
 import { limits } from '@/platform/config/limits';
 import { db } from '@/platform/db/client';
-import { loginAttempts } from '@/platform/db/schema';
+import { loginAttempts, verifications } from '@/platform/db/schema';
 import { AppError } from '@/platform/errors/app-error';
 
 /*
@@ -30,6 +30,13 @@ import { AppError } from '@/platform/errors/app-error';
  *
  * Storage holds no plaintext identifier (`AUTH-RBAC.md` section 7 rule 3): the key is the
  * case-folded identifier's SHA-256, and an IP is stored truncated.
+ *
+ * C01-03 adds the second persisted rule of `API-SPEC.md` section 12 on the same principle, over the
+ * reset-request rows of `verifications` rather than `login_attempts`: OP-AUTH-04 accepts three
+ * requests per identifier per hour and refuses the fourth until the oldest counted request leaves
+ * the hour. `verifications.identifier` holds the identifier itself and is `citext`
+ * (`DATA-DICTIONARY.md` section 2), so that count is keyed by the identifier and not by a digest;
+ * whatever the caller typed, the answer carries nothing about whether the account exists.
  */
 
 export interface ThrottleRule {
@@ -50,6 +57,17 @@ export const SIGN_IN_IP_THROTTLE: ThrottleRule = {
   maxFailures: 20,
   windowMinutes: limits.loginWindowMinutes,
   lockMinutes: limits.loginLockMinutes,
+};
+
+/**
+ * The reset-request rule of `API-SPEC.md` section 12: three per identifier per hour (OP-AUTH-04).
+ * The window and the release are the same hour, so the fourth request of an hour waits until the
+ * oldest counted request leaves it.
+ */
+export const RESET_REQUEST_THROTTLE: ThrottleRule = {
+  maxFailures: limits.resetMaxPerHour,
+  windowMinutes: 60,
+  lockMinutes: 60,
 };
 
 /** The counted set of one window. */
@@ -131,19 +149,21 @@ export async function identifierCounters(
     .orderBy(desc(loginAttempts.attempted_at))
     .limit(1);
   const since = success !== undefined && success.attempted_at > bounding ? success.attempted_at : bounding;
-  return counterOf(
-    await db
-      .select({ attempted_at: loginAttempts.attempted_at })
-      .from(loginAttempts)
-      .where(
-        and(
-          eq(loginAttempts.identifier_hash, identifierHash),
-          eq(loginAttempts.succeeded, false),
-          gt(loginAttempts.attempted_at, since),
-        ),
-      )
-      .orderBy(asc(loginAttempts.attempted_at))
-      .limit(rule.maxFailures + 1),
+  return countersOf(
+    (
+      await db
+        .select({ attempted_at: loginAttempts.attempted_at })
+        .from(loginAttempts)
+        .where(
+          and(
+            eq(loginAttempts.identifier_hash, identifierHash),
+            eq(loginAttempts.succeeded, false),
+            gt(loginAttempts.attempted_at, since),
+          ),
+        )
+        .orderBy(asc(loginAttempts.attempted_at))
+        .limit(rule.maxFailures + 1)
+    ).map((row) => row.attempted_at),
   );
 }
 
@@ -153,31 +173,33 @@ export async function addressCounters(
   now: Date,
   rule: ThrottleRule,
 ): Promise<WindowCounters> {
-  return counterOf(
-    await db
-      .select({ attempted_at: loginAttempts.attempted_at })
-      .from(loginAttempts)
-      .where(
-        and(
-          eq(loginAttempts.ip_hash, ipHash),
-          eq(loginAttempts.succeeded, false),
-          gt(loginAttempts.attempted_at, windowStart(now, rule.windowMinutes)),
-        ),
-      )
-      .orderBy(asc(loginAttempts.attempted_at))
-      .limit(rule.maxFailures + 1),
+  return countersOf(
+    (
+      await db
+        .select({ attempted_at: loginAttempts.attempted_at })
+        .from(loginAttempts)
+        .where(
+          and(
+            eq(loginAttempts.ip_hash, ipHash),
+            eq(loginAttempts.succeeded, false),
+            gt(loginAttempts.attempted_at, windowStart(now, rule.windowMinutes)),
+          ),
+        )
+        .orderBy(asc(loginAttempts.attempted_at))
+        .limit(rule.maxFailures + 1)
+    ).map((row) => row.attempted_at),
   );
 }
 
 /**
- * The counters of one window from its rows, oldest first. The rows are read in `attempted_at`
- * order, so the first row *is* the oldest counted failure - the one that releases the lock - and
- * the read is bounded by `maxFailures + 1` rows, so a flood cannot make a single sign-in load an
- * unbounded result. Rows past the limit are indistinguishable to the rule: it only compares the
- * count against `maxFailures`.
+ * The counters of one window from its timestamps, oldest first. Every read is ordered by the
+ * window column and bounded by `maxFailures + 1` rows, so the first entry *is* the oldest counted
+ * event - the one that releases the lock - and a flood cannot make one request load an unbounded
+ * result. Entries past the limit are indistinguishable to the rule: it only compares the count
+ * against `maxFailures`.
  */
-function counterOf(rows: readonly { attempted_at: Date }[]): WindowCounters {
-  return { failures: rows.length, oldestFailureAt: rows.at(0)?.attempted_at ?? null };
+function countersOf(timestamps: readonly Date[]): WindowCounters {
+  return { failures: timestamps.length, oldestFailureAt: timestamps[0] ?? null };
 }
 
 export interface ThrottleCheck {
@@ -212,6 +234,44 @@ export async function assertSignInAllowed(check: ThrottleCheck): Promise<void> {
   // catalogue types `fields` as strings, so the action layer parses it into the response number.
   throw new AppError('RATE_LIMITED', {
     fields: { retry_after_seconds: String(retryAfterSeconds) },
+  });
+}
+
+/**
+ * Reads the reset requests of one identifier inside the hour: the rows `requestReset` appends to
+ * `verifications`. The count is the row count, not a separate counter, so the limit is persisted
+ * exactly like the sign-in throttle and a restart cannot clear it (R-103).
+ */
+export async function resetRequestCounters(identifier: string, now: Date): Promise<WindowCounters> {
+  const rows = await db
+    .select({ created_at: verifications.created_at })
+    .from(verifications)
+    .where(
+      and(
+        eq(verifications.identifier, identifier),
+        eq(verifications.purpose, 'credential_reset'),
+        gt(verifications.created_at, windowStart(now, RESET_REQUEST_THROTTLE.windowMinutes)),
+      ),
+    )
+    .orderBy(asc(verifications.created_at))
+    .limit(RESET_REQUEST_THROTTLE.maxFailures + 1);
+  return countersOf(rows.map((row) => row.created_at));
+}
+
+/**
+ * Refuses the fourth reset request of an hour (OP-AUTH-04). The refused request writes no row, so
+ * the accepted ones keep the count honest for the identifier that was typed, whether or not it
+ * belongs to an account.
+ */
+export async function assertResetRequestAllowed(identifier: string, now: Date): Promise<void> {
+  const verdict = throttleVerdict(
+    await resetRequestCounters(identifier, now),
+    now,
+    RESET_REQUEST_THROTTLE,
+  );
+  if (!verdict.locked) return;
+  throw new AppError('RATE_LIMITED', {
+    fields: { retry_after_seconds: String(verdict.retryAfterSeconds) },
   });
 }
 

@@ -60,11 +60,18 @@ export const SIGN_IN_PATH = '/masuk';
 /** Student sign-in page. */
 export const STUDENT_SIGN_IN_PATH = '/siswa/masuk';
 /**
- * Forced credential change after an administrative reset (`USER-FLOW.md` UF-01 step 4).
- * No other document names this path: `SITEMAP.md` section 1 has no change-credential route, so
- * C01-03 creates the page for it and C01-02 only names the constant. Recorded as finding F-110.
+ * Forced credential change (`USER-FLOW.md` UF-13 steps 4-5, `AUTH-RBAC.md` section 1 rule 4): the
+ * one surface, together with sign-out, that a session may reach while `must_change_credential` is
+ * set. C01-02 named the constant before any document carried the route; C01-03 documents it in
+ * `SITEMAP.md` section 1 and `USER-FLOW.md` UF-13, which closes finding F-110.
  */
 export const CHANGE_CREDENTIAL_PATH = '/ganti-sandi';
+/**
+ * Reset screen of `USER-FLOW.md` UF-13 steps 2-3: the public page that opens the tokenised link and
+ * posts the new secret to `action:auth.confirmReset`. Documented by C01-03 in `SITEMAP.md`
+ * section 1; the page itself belongs to the chapter that builds the public screens.
+ */
+export const RESET_CREDENTIAL_PATH = '/reset-sandi';
 
 export function homePathForRole(role: Role): string {
   return ROLE_HOME[role];
@@ -164,15 +171,28 @@ export async function requireRole(
 }
 
 /**
- * Resolves the actor of a request that only needs a live session: sign-out (OP-AUTH-03) and the
- * change-credential surface (OP-AUTH-06), which stay open while `must_change_credential` is set.
+ * Resolves the session facts of a request: sign-out (OP-AUTH-03), the change-credential surface
+ * (OP-AUTH-06) and its page stay open while `must_change_credential` is set (`AUTH-RBAC.md`
+ * section 1 rule 4). A caller that must also know *which* session it is - the credential change
+ * that revokes every other session of the account - reads `sessionId` from this value.
  */
-export async function requireSession(headers: Headers): Promise<Actor> {
+export async function requireSessionActor(
+  headers: Headers,
+  options: GuardOptions = {},
+): Promise<SessionActor> {
   const session = await readSessionActor(headers);
   if (!session) throw new AppError('AUTH_REQUIRED');
-  const decision = decideGuard(session, userRole.enumValues, new Date(), {
-    allowDuringCredentialChange: true,
-  });
+  const decision = decideGuard(session, userRole.enumValues, new Date(), options);
   if (!decision.ok) throw decision.error;
-  return decision.actor;
+  return session;
+}
+
+/**
+ * The actor of a request that only needs a live session, on the surfaces that stay open while the
+ * credential flag is set. Every other caller reads `requireRole`, which refuses the flagged
+ * session (`AUTH-RBAC.md` section 1 rule 4, A-08).
+ */
+export async function requireSession(headers: Headers): Promise<Actor> {
+  const session = await requireSessionActor(headers, { allowDuringCredentialChange: true });
+  return session.actor;
 }

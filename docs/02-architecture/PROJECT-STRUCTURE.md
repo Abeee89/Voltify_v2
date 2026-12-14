@@ -11,9 +11,11 @@ Square brackets in the tree are Next.js dynamic route segments, not documentatio
 ```text
 /
 ├─ app/                          routing and entry points only
-│  ├─ (public)/
+│  ├─ (public)/                  minimal shell; each route runs its own guard
 │  │  ├─ masuk/                  sign-in (teacher, admin)
 │  │  ├─ siswa/masuk/            student sign-in with username/NISN
+│  │  ├─ reset-sandi/            reset link: new secret from a tokenised link (OP-AUTH-05)
+│  │  ├─ ganti-sandi/            credential change; the one page a flagged session reaches (OP-AUTH-06)
 │  │  └─ gabung/                 class-code join
 │  ├─ (student)/siswa/
 │  │  ├─ layout.tsx              student shell: navigation, tutor panel mount

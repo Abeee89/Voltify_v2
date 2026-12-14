@@ -2,12 +2,17 @@
 // the sliding window, the lock, the exact `retry_after_seconds` a client waits, and the key that is
 // stored instead of the identifier. The half that reads the rows lives in I-105.
 //
+// C01-03 adds the second persisted rule of `API-SPEC.md` section 12 to the file: the reset request
+// limit, three per identifier per hour, on the same pure verdict (`RESET_REQUEST_THROTTLE`). The
+// read half of both rules lives in the integration suite.
+//
 // The rule is pure and the clock is an argument, so this test needs no database and no fake timers.
 // `modules/identity/throttle.ts` reaches `platform/db/client.ts`, which reads the environment while
 // it loads, so the two variables it needs are set before the import graph runs and restored after.
 
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
+  RESET_REQUEST_THROTTLE,
   SIGN_IN_IP_THROTTLE,
   SIGN_IN_THROTTLE,
   clientIp,
@@ -119,5 +124,32 @@ describe('U-104: the sign-in throttle rule', () => {
     expect(clientIp(new Headers({ 'x-forwarded-for': '203.0.113.7, 10.0.0.1' }))).toBe('203.0.113.7');
     expect(clientIp(new Headers({ 'x-real-ip': '198.51.100.9' }))).toBe('198.51.100.9');
     expect(clientIp(new Headers())).toBeUndefined();
+  });
+});
+
+describe('C01-03: the reset-request rule (OP-AUTH-04)', () => {
+  it('reads three per hour from the approved limits', () => {
+    expect(RESET_REQUEST_THROTTLE).toEqual({ maxFailures: 3, windowMinutes: 60, lockMinutes: 60 });
+  });
+
+  it('accepts the third request of an hour and refuses the fourth with the exact wait', () => {
+    const oldest = secondsBefore(60);
+    expect(
+      throttleVerdict({ failures: 2, oldestFailureAt: oldest }, NOW, RESET_REQUEST_THROTTLE),
+    ).toEqual({ locked: false, retryAfterSeconds: 0, countedFailures: 2 });
+    expect(
+      throttleVerdict({ failures: 3, oldestFailureAt: oldest }, NOW, RESET_REQUEST_THROTTLE),
+    ).toEqual({ locked: true, retryAfterSeconds: 3_540, countedFailures: 3 });
+  });
+
+  it('releases the identifier when the oldest counted request leaves the hour', () => {
+    expect(
+      throttleVerdict({ failures: 3, oldestFailureAt: secondsBefore(3_600) }, NOW, RESET_REQUEST_THROTTLE)
+        .locked,
+    ).toBe(false);
+    expect(
+      throttleVerdict({ failures: 3, oldestFailureAt: secondsBefore(3_599) }, NOW, RESET_REQUEST_THROTTLE)
+        .locked,
+    ).toBe(true);
   });
 });
