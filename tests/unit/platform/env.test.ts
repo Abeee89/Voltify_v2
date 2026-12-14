@@ -18,6 +18,9 @@ test('U-002: a complete source parses and applies the documented defaults', () =
   expect(env.EXPORT_LIMIT_PER_HOUR).toBe(5);
   expect(env.PUBLIC_SITE_URL).toBe('http://localhost:3000');
   expect(env.LOG_LEVEL).toBe('info');
+  expect(env.SESSION_STUDENT_DAYS).toBe(30);
+  expect(env.SESSION_TEACHER_DAYS).toBe(7);
+  expect(env.SESSION_ADMIN_HOURS).toBe(8);
 });
 
 test('U-002: a missing required variable throws and names the key', () => {

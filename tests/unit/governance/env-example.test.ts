@@ -71,4 +71,9 @@ test('U-004: the template carries the local values of ENVIRONMENT-VARIABLES.md s
     PUBLIC_SITE_URL: 'http://localhost:3000',
     LOG_LEVEL: 'debug',
   });
+  expect(parsed).toMatchObject({
+    SESSION_STUDENT_DAYS: 30,
+    SESSION_TEACHER_DAYS: 7,
+    SESSION_ADMIN_HOURS: 8,
+  });
 });

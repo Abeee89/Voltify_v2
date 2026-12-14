@@ -23,6 +23,9 @@ export const envSchema = z.object({
   EXPORT_LIMIT_PER_HOUR: z.coerce.number().int().positive().default(5),
   PUBLIC_SITE_URL: z.url().default('http://localhost:3000'),
   LOG_LEVEL: logLevelSchema.default('info'),
+  SESSION_STUDENT_DAYS: z.coerce.number().int().positive().default(30),
+  SESSION_TEACHER_DAYS: z.coerce.number().int().positive().default(7),
+  SESSION_ADMIN_HOURS: z.coerce.number().int().positive().default(8),
 });
 
 export type Env = z.infer<typeof envSchema>;

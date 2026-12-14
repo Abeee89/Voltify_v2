@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797194794361,
+      "tag": "0001_lively_loki",
+      "breakpoints": true
+    }
+  ]
+}
