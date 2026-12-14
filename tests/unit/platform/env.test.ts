@@ -23,6 +23,25 @@ test('U-002: a complete source parses and applies the documented defaults', () =
   expect(env.SESSION_ADMIN_HOURS).toBe(8);
 });
 
+// U-101 (M01 TEST-PLAN section 1): the database and auth secrets are refused when absent and the
+// offending key is named without its value.
+test('U-101: every required variable is named when it is missing', () => {
+  for (const key of ['DATABASE_URL', 'AUTH_SECRET']) {
+    const source: Record<string, string> = { ...complete };
+    delete source[key];
+    expect(() => parseEnv(source)).toThrowError(new RegExp(key));
+  }
+});
+
+test('U-101: a session lifetime that is not a positive integer is refused', () => {
+  expect(() => parseEnv({ ...complete, SESSION_ADMIN_HOURS: '0' })).toThrowError(
+    /SESSION_ADMIN_HOURS/,
+  );
+  expect(() => parseEnv({ ...complete, SESSION_STUDENT_DAYS: 'tiga puluh' })).toThrowError(
+    /SESSION_STUDENT_DAYS/,
+  );
+});
+
 test('U-002: a missing required variable throws and names the key', () => {
   expect(() => parseEnv({ AUTH_SECRET: 'test-secret' })).toThrowError(/DATABASE_URL/);
 });

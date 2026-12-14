@@ -40,7 +40,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 /** `citext` — case-insensitive text (`DATA-DICTIONARY.md` §2). Neon bundles the extension. */
-const citextColumn = customType<{ data: string }>({
+const citextColumn = customType<{ data: string; driverData: string }>({
   dataType() {
     return 'citext';
   },

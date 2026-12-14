@@ -12,7 +12,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | Milestone | Status | Next action | Blocked by |
 | :--- | :--- | :--- | :--- |
 | M00 | IN PROGRESS — C00-01..C00-03 implemented 2026-12-14 | milestone closure: prompt 14 → G11 | G10 (M00) record still OPEN in §2 |
-| M01 | NOT STARTED | prompt 9 plan after G9 | G9 |
+| M01 | IN PROGRESS — C01-01 implemented 2026-12-14 | C01-02 (identity module) after the human issues its build prompt | nothing for C01-01; C01-02 needs a `DATABASE_URL` for its integration tests |
 | M02 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M03 | DONE (engine chapters) — UI chapters deferred | engine + harness chapters accepted at G4 (signoff 2026-12-07); C03-03..C03-05 move with the M00 scaffold | M00 C00-01 scaffold for the UI chapters |
 | M04 | NOT STARTED | prompt 9 plan after G9 | G9; `BLK-003` for production provider |
@@ -36,6 +36,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | G9 | CLOSED — approved 2026-12-06 | `docs/11-quality/`, `docs/12-deployment/` (prompt 8) |
 | G10 (M00) | OPEN — raised 2026-12-06, awaiting human decision | `docs/10-tasks/milestones/M00/` (prompt 9) |
 | G10 (M03) | CLOSED — signed off 2026-12-07 | engine + harness chapters accepted at the human G4 decision; UI chapters C03-03..C03-05 deferred to the M00 scaffold (see §3) |
+| G10 (M01) | CLOSED — plan set `Status: APPROVED` 2026-12-06; the human issued the C01-01 build prompt 2026-12-14 | `docs/10-tasks/milestones/M01/` (prompt 9) |
 | G11 | NOT YET RAISED | `docs/13-reports/` closure reports (prompt 14) |
 
 ## 3. Current Position
@@ -83,11 +84,26 @@ scaffold (`app/`, `package.json` are absent; M00 C00-01 pending), so no page-lev
 integration or e2e test can run; they move with the M00 scaffold decision and stay tracked
 in `TASKS.md` as BLOCKED.
 
+**M01 (Platform DB and Auth)** — chapter C01-01 was implemented on 2026-12-14 after the human
+issued the build prompt for it. It delivered the database client (`platform/db/client.ts`), the
+M01 Drizzle schema and its generated migration `0001_lively_loki`, the three session
+lifetimes in `platform/config/env.ts`, `platform/config/limits.ts`, and the Better Auth wiring
+(`platform/auth/{session-lifetime,server,client}.ts`). The ADR-0004 capability check is
+resolved: Better Auth's username plugin authenticates a user row with `email = null`, so the
+conditional credential adapter is not needed. Evidence: typecheck, lint and 107 unit tests +
+4 integration tests green, `drizzle-kit generate` reports no drift, and a permanent test drives
+the shipped configuration to prove every logical field maps to an M01 column (report:
+`docs/13-reports/C01-01-DB-AUTH-REPORT.md`). Open findings handed to C01-02: Argon2id hashing
+(F-103), session-token digest at rest (F-102), the `revoked_at` policy (F-106). No migration has
+been applied to a Neon branch yet (no `DATABASE_URL` in this environment).
+
 ## 4. Next Actions
 
 1. Close M00 with prompt 14 → G11 (all three chapters implemented; the first push turns
    `AC-06` from PARTIAL to PASS). Then plan M01 (prompt 9) → G10.
-2. M03 follow-up, now unblocked by C00-01: implement C03-03..C03-05 (page shell, scene
+2. Implement C01-02 (identity module: credentials, sessions, revocation, throttle) on top of
+   C01-01; it closes F-102, F-103 and F-106 and needs a `DATABASE_URL` for its integration tests.
+3. M03 follow-up, now unblocked by C00-01: implement C03-03..C03-05 (page shell, scene
    components, controls, formula panel, modes, hazard overlay, version chip), re-open the
    deferred tasks, then run the e2e and frame-trace obligations.
 

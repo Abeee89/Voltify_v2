@@ -14,12 +14,12 @@ creates it.
 | 2 | Specification | `docs/02-architecture/` (6 documents + 9 ADRs, G2 approved), `docs/03-data/` (8 documents, G3 approved), `docs/04-api/` (5 documents, G4 approved), `docs/11-quality/SECURITY-CHECKLIST.md` (G4 approved), `docs/05-ux/` (8 documents, G5 approved), `docs/06-ai/` (11 documents, G6 approved), `docs/07-simulation/` (5 documents, G7 approved) | APPROVED — G2, G3, G4, G5, G6 and G7 approved 2026-12-05 |
 | 3 | Planning | `docs/08-workflow/` (8 diagrams), `docs/09-specifications/` (4 templates, + 8 simulation-spec instances 2026-12-07), `docs/10-tasks/` (5 documents) | APPROVED — G8 approved 2026-12-06 |
 | 4 | Approval | nine of eleven gates closed (G1…G9); G10 raised for M00, others pending (§2) | IN PROGRESS |
-| 5 | Implementation | M03 engine + harness (§5 M03 record); M00 C00-01..C00-03 (§6 M00 record) | IN PROGRESS — M03 engine chapters implemented out of order; M00 chapters implemented 2026-12-14, closure pending prompt 14 |
-| 6 | Testing | `tests/unit/engine/` — 13 files / 81 tests; `tests/unit/platform/` — 4 files / 12 tests; `tests/unit/governance/` — 1 file / 4 tests; `tests/integration/` — 2 files / 4 tests; `.github/workflows/ci.yml` | IN PROGRESS — 101 tests green under Vitest (2026-12-14); CI shell added, first push pending; e2e and frame trace still blocked |
+| 5 | Implementation | M03 engine + harness (§5 M03 record); M00 C00-01..C00-03 (§6 M00 record); M01 C01-01 (§7 M01 record) | IN PROGRESS — M03 engine chapters implemented out of order; M00 chapters implemented 2026-12-14, closure pending prompt 14; M01 C01-01 implemented 2026-12-14 |
+| 6 | Testing | `tests/unit/engine/` — 13 files / 81 tests; `tests/unit/platform/` — 6 files / 22 tests; `tests/unit/governance/` — 1 file / 4 tests; `tests/integration/` — 2 files / 4 tests; `.github/workflows/ci.yml` | IN PROGRESS — 107 unit + 4 integration tests green under Vitest (2026-12-14); CI shell added, first push pending; migrations not yet applied to a branch; e2e and frame trace still blocked |
 | 7 | Code Review | M03 engine reviewed in working sessions | IN PROGRESS |
-| 8 | Documentation Update | M03 specs and tracking updated (§5); remaining docs follow the milestone | IN PROGRESS |
+| 8 | Documentation Update | M03 specs and tracking updated (§5); M01 C01-01 report and tracking updated (§7); remaining docs follow the milestone | IN PROGRESS |
 | 9 | Acceptance | none — M03 G4 not yet signed | NOT STARTED |
-| 10 | Progress Update | M03 record below; full progress in `PROGRESS.md` | IN PROGRESS |
+| 10 | Progress Update | M03 record below; M00 and M01 records below; full progress in `PROGRESS.md` | IN PROGRESS |
 
 ## 2. Approval Gates
 
@@ -58,14 +58,14 @@ Per-prompt gates G10 and G11 follow the same scheme and are enumerated in
 | `docs/09-specifications/` | specification templates + simulation spec instances | 4 + 8 | APPROVED (templates); 8 M03 instances DRAFT — 2026-12-07 |
 | `docs/10-tasks/` | task planning | 5 | APPROVED |
 | `docs/12-deployment/` | deployment | 7 | APPROVED |
-| `docs/13-reports/` | reports | 2 | `C00-01-SCAFFOLD-REPORT.md`, `C00-02-GOVERNANCE-AUDIT.md` DRAFT — 2026-12-14 |
+| `docs/13-reports/` | reports | 4 | `C00-01-SCAFFOLD-REPORT.md`, `C00-02-GOVERNANCE-AUDIT.md`, `C00-03-CI-EVIDENCE.md`, `C01-01-DB-AUTH-REPORT.md` DRAFT — 2026-12-14 |
 | `modules/simulation/` | engine, harness, index | 11 source files | implemented 2026-12-07 |
 | `tests/unit/engine/` | engine unit tests | 13 files / 81 tests | green — 2026-12-07 |
 | `package.json` + `package-lock.json` | scaffold | 1 + 1 | created 2026-12-14 — exact pins, Node 24 `engines` |
 | `app/` + `components/ui/` | App Router shell + shadcn-API primitives | 4 + 3 | scaffold 2026-12-14 |
-| `platform/` | `config/env`, `errors/app-error`, `obs/logger` | 3 | scaffold 2026-12-14 |
-| `tests/unit/platform/` + `tests/integration/` | platform unit + import-boundary tests | 4 + 1 | green 2026-12-14 |
-| `.env.example` | environment template | 1 | created 2026-12-14 — eight keys, two empty secrets, provider-key pattern commented |
+| `platform/` | `config/{env,limits}`, `errors/app-error`, `obs/logger`, `db/{client,schema/index}`, `db/migrations/0001_lively_loki.sql`, `auth/{session-lifetime,server,client}` | 9 source files + 1 migration | scaffold 2026-12-14; M01 C01-01 added 2026-12-14 |
+| `tests/unit/platform/` + `tests/unit/governance/` + `tests/integration/` | platform, governance and import-boundary tests | 6 + 1 + 2 files / 22 + 4 + 4 tests | green 2026-12-14 — includes U-101, U-102 and the T01-002 schema-mapping test |
+| `.env.example` | environment template | 1 | created 2026-12-14 — eleven keys (three session lifetimes added by C01-01), two empty secrets, provider-key pattern commented |
 | `.github/workflows/ci.yml` | push pipeline | 1 | created 2026-12-14 — four jobs, local run green; first push pending |
 | Gate at exit | G4 — roadmap §6 says G2, superseded per plan decision (TASKS.md §M03) | SIGNED OFF 2026-12-07 — engine + harness chapters accepted; UI chapters C03-03..C03-05 deferred to the M00 scaffold |
 data rather than assumptions: CP rows carry a provisional validation status until the school
@@ -121,6 +121,19 @@ M00 scaffold decision; they are tracked in `TASKS.md` as BLOCKED.
 
 Evidence reports: `C00-01-SCAFFOLD-REPORT.md`, `C00-02-GOVERNANCE-AUDIT.md`,
 `C00-03-CI-EVIDENCE.md`.
+
+## 7. M01 — Platform DB and Auth (C01-01, 2026-12-14)
+
+| Item | Status |
+| :--- | :--- |
+| T01-001 DB client and config | PARTIAL — `platform/db/client.ts` (Neon `Pool` + Drizzle, `server-only`), the M01 schema and the generated migration `0001_lively_loki`, the three session lifetimes in `platform/config/env.ts` and `platform/config/limits.ts`; `drizzle-kit generate` reports no drift. A live connection and `db:migrate` are NOT RUN — this environment has no `DATABASE_URL` |
+| T01-002 Better Auth configuration | PARTIAL — `platform/auth/{session-lifetime,server,client}.ts`: Drizzle adapter over the M01 tables, explicit logical-field mapping, per-role `expires_at`, `__Host-sid` cookie, username plugin, sign-up disabled. Argon2id hooks (F-103) and session-token digest at rest (F-102) belong to C01-02 |
+| ADR-0004 capability check | RESOLVED — the username plugin authenticates a `users` row with `email = null` by `username_nisn` with a pluggable hash policy, so the conditional credential adapter is not needed (finding F-101) |
+| Schema divergence | RECORDED — Better Auth's expected schema has eight columns M01 omits (`user.emailVerified`, `user.image`, six `account` OAuth columns), so `advanced.database.validateSchema: false` is required (finding F-104) |
+| Tests | DONE — U-101 (env), U-102 (session lifetimes) and the T01-002 schema-mapping test; 107 unit + 4 integration tests green |
+| Gate at exit | G10 (M01) — plan set approved 2026-12-06; the chapter ran on the human build prompt. M01 is not complete: C01-02..C01-05 remain |
+
+Evidence report: `C01-01-DB-AUTH-REPORT.md`.
 
 ---
 
