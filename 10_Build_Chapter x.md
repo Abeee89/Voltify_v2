@@ -6,7 +6,7 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C01-03] - [Credential reset and change].
+Implement [C01-04] - [Classes module].
 
 
 
