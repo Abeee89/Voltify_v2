@@ -61,7 +61,7 @@ Each module exposes a small surface from `modules/<name>/index.ts`; everything e
 | Module | Public functions (signature intent) |
 | :--- | :--- |
 | `identity` | `requireRole(role)`, `getSession()`, `signInWithCredentials()`, `resetCredential()`, `setCredentialPolicy()` — as built: `requireRole`, `requireSession`, `requireSessionActor` (guards), `signInStudent`, `signInStaff` (OP-AUTH-01/02), `signOut` (OP-AUTH-03), `requestReset`, `confirmReset` (OP-AUTH-04/05), `changeCredential` (OP-AUTH-06), `assertSignInAllowed`, `assertResetRequestAllowed`, `actorFromSession`, `homePathForRole`, `CHANGE_CREDENTIAL_PATH`, `RESET_CREDENTIAL_PATH` |
-| `classes` | `createClass()`, `rotateJoinCode()`, `joinByCode()`, `listRoster()`, `removeEnrollment()`, `isEnrolled(studentId, classId)` |
+| `classes` | `createClass()`, `rotateJoinCode()`, `joinByCode()`, `listRoster()`, `removeEnrollment()`, `isEnrolled(studentId, classId)` — as built (C01-04, frozen operation ids of `API-SPEC.md` §4): `createClass` (OP-CLASS-01, an admin call names the owning teacher — F-125), `updateClass` (OP-CLASS-02), `archiveClass` (OP-CLASS-03, revokes the live code in the same transaction), `issueCode` with `rotate: true` (OP-CLASS-04), `revokeCode` (OP-CLASS-05), `joinClass` (OP-CLASS-06), `addStudent` (OP-CLASS-07), `removeStudent` (OP-CLASS-08), the read surface `listClassesForTeacher`, `getClassForTeacher`, `listRoster` (RD-CLASS-01) and `isEnrolled(studentId, classId)`; `mintClassCode()` and the schemas/limits of `modules/classes/schema.ts` are exported too. The intent names `rotateJoinCode`, `joinByCode` and `removeEnrollment` are not aliases of these — one name per concept (F-129) |
 | `learning` | `listModulesForStudent()`, `getModuleForStudent()`, `saveModule()`, `publishModule()`, `getModuleSequence()` |
 | `simulation` | `compute<Sim>(input)` per simulation, `clampParams()`, `toSnapshot()` |
 | `assessment` | `authorItem()`, `publishAssessment()`, `startAttempt()`, `submitAttempt()`, `scoreAttempt()`, `getAttemptState()`, `reviewAttempt()`, `grantRetake()` |
@@ -110,4 +110,4 @@ a browser and keeps the guard in one place per entry point.
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-14
+Last Updated: 2026-12-15
