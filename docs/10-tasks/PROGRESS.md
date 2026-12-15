@@ -12,7 +12,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | Milestone | Status | Next action | Blocked by |
 | :--- | :--- | :--- | :--- |
 | M00 | IN PROGRESS — C00-01..C00-03 implemented 2026-12-14 | milestone closure: prompt 14 → G11 | G10 (M00) record still OPEN in §2 |
-| M01 | IN PROGRESS — C01-01..C01-03 implemented 2026-12-14 | C01-04 (classes) after the human issues its build prompt | C01-01..C01-03 need nothing; CI still skips the identity integration rows because the pipeline carries no database secret |
+| M01 | IN PROGRESS — C01-01..C01-04 implemented 2026-12-14 (C01-04 on 2026-12-15) | C01-05 (admin account lifecycle, sign-in screens, `/gabung`, seeds) after the human issues its build prompt | C01-01..C01-04 need nothing; CI still skips the identity and class integration rows because the pipeline carries no database secret |
 | M02 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M03 | DONE (engine chapters) — UI chapters deferred | engine + harness chapters accepted at G4 (signoff 2026-12-07); C03-03..C03-05 move with the M00 scaffold | M00 C00-01 scaffold for the UI chapters |
 | M04 | NOT STARTED | prompt 9 plan after G9 | G9; `BLK-003` for production provider |
@@ -135,19 +135,48 @@ approved in M01, so a requested token has no delivery channel yet (F-118): the r
 issuing the row the way a delivery client would. Report:
 `docs/13-reports/C01-03-IDENTITY-CREDENTIAL-REPORT.md`.
 
+Chapter C01-04 (classes) followed on 2026-12-15 and made the platform class-aware:
+`modules/classes/{schema,service,index}.ts` implements OP-CLASS-01..08 — `createClass` (an
+administrator names the owning teacher, a teacher may name only themselves, F-125), `updateClass`,
+`archiveClass` (which revokes the live code in the same transaction), `issueCode` with `rotate: true`
+(six characters from a 31-character alphabet drawn with `crypto.randomInt`, retried inside a savepoint
+so a collision never fails the caller's transaction), `revokeCode`, `joinClass`, `addStudent` and
+`removeStudent` (`removed_at` keeps the row, so attempts keep their reference and the same student can
+be added again) — plus the read surface `listClassesForTeacher`, `getClassForTeacher`, `listRoster`
+and the shared `isEnrolled(studentId, classId)` that M05/M06 will call. Every owner operation runs
+through one predicate (`teacher_id = $actor AND archived_at IS NULL`), so a foreign class, an archived
+class and a class that never existed are the same `NOT_FOUND` body (I-108), and `joinClass` resolves
+code, lifetime and class state in one query so every dead code answers the single FR-CLASS-002 message
+(I-109). The chapter also created the two specification instances the M01 plan owes for the class
+surface (`FEATURE-SPEC-CLASSES.md`, `API-SPEC-CLASSES.md`) and recorded seven findings: the class rate
+limits have no counter table (F-124), OP-CLASS-01's frozen request cannot name the owning teacher
+(F-125), FR-CLASS-005's last activity and OP-CLASS-03's assessment check and audit row need M08/M05
+(F-126, FR-CLASS-005 PARTIAL), the `/gabung` screen belongs to C01-05 (F-127), the name index is not
+partial so an archived class keeps its name (F-128), `MODULE-MAP.md` §3's intent names were replaced by
+the frozen operation names (F-129, closed) and the auth specification instances are still missing
+(F-130). Evidence: typecheck and lint clean, 27 files / 175 unit tests green (15 new), and
+`npm run test:integration` passed 18 of 18 against the disposable branch with I-108 and I-109 among
+them; `npm run db:generate` reports no schema change, so the chapter needed no migration, and the
+branch is back to zero rows in all ten tables. Report:
+`docs/13-reports/C01-04-CLASSES-REPORT.md`.
+
 ## 4. Next Actions
 
-1. Close M00 with prompt 14 → G11 (all three chapters implemented; the first push turns
-   `AC-06` from PARTIAL to PASS). Then plan M01 (prompt 9) → G10.
-2. Implement C01-04 (classes: create, join code, enrollment, roster, rotate) on top of C01-02's
-   guards; its I-108/I-109 rows need a database too, and the disposable branch should become a
-   repository secret so the pipeline stops skipping the identity and class integration rows.
-3. M03 follow-up, now unblocked by C00-01: implement C03-03..C03-05 (page shell, scene
-   components, controls, formula panel, modes, hazard overlay, version chip), re-open the
-   deferred tasks, then run the e2e and frame-trace obligations.
+1. Implement C01-05 (T01-008..T01-011): the admin account lifecycle, the two sign-in screens, the
+   `/gabung` join screen with `E-103` (F-127) and the seeds; it also builds the pages for
+   `/reset-sandi` and `/ganti-sandi` and gives the class operations their forms.
+2. Wire the disposable Neon branch into CI as repository secrets so the identity and class
+   integration rows stop being skipped (KI-1 of the C01-04 report), and record its ownership.
+3. Catch up the FEATURE-SPEC/API-SPEC instances for the auth operations (F-130) while C01-05 runs or
+   at M01 closure, and decide the rate-limit backing store (F-124).
+4. Close M00 with prompt 14 → G11 (all three chapters implemented; the first push turns `AC-06` from
+   PARTIAL to PASS).
+5. M03 follow-up, now unblocked by C00-01: implement C03-03..C03-05 (page shell, scene components,
+   controls, formula panel, modes, hazard overlay, version chip), re-open the deferred tasks, then run
+   the e2e and frame-trace obligations.
 
 ---
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-14
+Last Updated: 2026-12-15

@@ -14,10 +14,10 @@ creates it.
 | 2 | Specification | `docs/02-architecture/` (6 documents + 9 ADRs, G2 approved), `docs/03-data/` (8 documents, G3 approved), `docs/04-api/` (5 documents, G4 approved), `docs/11-quality/SECURITY-CHECKLIST.md` (G4 approved), `docs/05-ux/` (8 documents, G5 approved), `docs/06-ai/` (11 documents, G6 approved), `docs/07-simulation/` (5 documents, G7 approved) | APPROVED — G2, G3, G4, G5, G6 and G7 approved 2026-12-05 |
 | 3 | Planning | `docs/08-workflow/` (8 diagrams), `docs/09-specifications/` (4 templates, + 8 simulation-spec instances 2026-12-07), `docs/10-tasks/` (5 documents) | APPROVED — G8 approved 2026-12-06 |
 | 4 | Approval | nine of eleven gates closed (G1…G9); G10 raised for M00, others pending (§2) | IN PROGRESS |
-| 5 | Implementation | M03 engine + harness (§5 M03 record); M00 C00-01..C00-03 (§6 M00 record); M01 C01-01 (§7 M01 record) | IN PROGRESS — M03 engine chapters implemented out of order; M00 chapters implemented 2026-12-14, closure pending prompt 14; M01 C01-01 implemented 2026-12-14 |
-| 6 | Testing | `tests/unit/engine/` — 13 files / 81 tests; `tests/unit/platform/` — 6 files / 22 tests; `tests/unit/governance/` — 1 file / 4 tests; `tests/integration/` — 2 files / 4 tests; `.github/workflows/ci.yml` | IN PROGRESS — 107 unit + 4 integration tests green under Vitest (2026-12-14); CI shell added, first push pending; migrations not yet applied to a branch; e2e and frame trace still blocked |
+| 5 | Implementation | M03 engine + harness (§5 M03 record); M00 C00-01..C00-03 (§6 M00 record); M01 C01-01..C01-04 (§7 M01 record) | IN PROGRESS — M03 engine chapters implemented out of order; M00 chapters implemented 2026-12-14, closure pending prompt 14; M01 C01-01..C01-03 implemented 2026-12-14 and C01-04 on 2026-12-15 |
+| 6 | Testing | `tests/unit/engine/` — 13 files / 81 tests; `tests/unit/platform/` — 6 files / 22 tests; `tests/unit/governance/` — 1 file / 4 tests; `tests/unit/identity/` — 6 files / 53 tests; `tests/unit/classes/` — 1 file / 15 tests; `tests/integration/` — 5 files / 18 tests; `.github/workflows/ci.yml` | IN PROGRESS — 175 unit tests and 18 integration tests green under Vitest (2026-12-15); the integration rows run against a disposable Neon branch and self-skip without `DATABASE_URL`/`AUTH_SECRET`, which is what CI does today; the first push is pending and e2e plus frame trace stay blocked |
 | 7 | Code Review | M03 engine reviewed in working sessions | IN PROGRESS |
-| 8 | Documentation Update | M03 specs and tracking updated (§5); M01 C01-01 report and tracking updated (§7); remaining docs follow the milestone | IN PROGRESS |
+| 8 | Documentation Update | M03 specs and tracking updated (§5); M01 reports and tracking updated for C01-01..C01-04 (§7), including the two class specification instances in `docs/09-specifications/`; remaining docs follow the milestone | IN PROGRESS |
 | 9 | Acceptance | none — M03 G4 not yet signed | NOT STARTED |
 | 10 | Progress Update | M03 record below; M00 and M01 records below; full progress in `PROGRESS.md` | IN PROGRESS |
 
@@ -55,17 +55,18 @@ Per-prompt gates G10 and G11 follow the same scheme and are enumerated in
 | `docs/06-ai/` | AI and simulation | 11 | APPROVED |
 | `docs/07-simulation/` | simulation | 5 | APPROVED |
 | `docs/08-workflow/` | workflow diagrams | 8 | APPROVED |
-| `docs/09-specifications/` | specification templates + simulation spec instances | 4 + 8 | APPROVED (templates); 8 M03 instances DRAFT — 2026-12-07 |
+| `docs/09-specifications/` | specification templates, simulation spec instances, class spec instances | 4 + 8 + 2 | APPROVED (templates); 8 M03 instances DRAFT — 2026-12-07; `FEATURE-SPEC-CLASSES.md` and `API-SPEC-CLASSES.md` DRAFT — 2026-12-15 |
 | `docs/10-tasks/` | task planning | 5 | APPROVED |
 | `docs/12-deployment/` | deployment | 7 | APPROVED |
-| `docs/13-reports/` | reports | 6 | `C00-01-SCAFFOLD-REPORT.md`, `C00-02-GOVERNANCE-AUDIT.md`, `C00-03-CI-EVIDENCE.md`, `C01-01-DB-AUTH-REPORT.md`, `C01-02-IDENTITY-REPORT.md`, `C01-03-IDENTITY-CREDENTIAL-REPORT.md` DRAFT — 2026-12-14 |
+| `docs/13-reports/` | reports | 7 | `C00-01-SCAFFOLD-REPORT.md`, `C00-02-GOVERNANCE-AUDIT.md`, `C00-03-CI-EVIDENCE.md`, `C01-01-DB-AUTH-REPORT.md`, `C01-02-IDENTITY-REPORT.md`, `C01-03-IDENTITY-CREDENTIAL-REPORT.md` DRAFT — 2026-12-14; `C01-04-CLASSES-REPORT.md` DRAFT — 2026-12-15 |
 | `modules/simulation/` | engine, harness, index | 11 source files | implemented 2026-12-07 |
 | `tests/unit/engine/` | engine unit tests | 13 files / 81 tests | green — 2026-12-07 |
 | `package.json` + `package-lock.json` | scaffold | 1 + 1 | created 2026-12-14 — exact pins, Node 24 `engines` |
 | `app/` + `components/ui/` | App Router shell + shadcn-API primitives | 4 + 3 | scaffold 2026-12-14 |
 | `platform/` | `config/{env,limits}`, `errors/app-error`, `obs/logger`, `db/{client,schema/index}`, `db/migrations/{0001_lively_loki,0001_rapid_la_nuit,0002_faithful_joshua_kane}.sql`, `auth/{session-lifetime,server,client,digest,session-token,opaque-token,credential-hash,session-token-store}` | 14 source files + 3 migrations | scaffold 2026-12-14; M01 C01-01..C01-03 added 2026-12-14 |
 | `modules/identity/` | identity module | 5 source files | implemented 2026-12-14 — `schema`, `throttle`, `policy`, `service`, `index` (C01-02, extended by C01-03) |
-| `tests/unit/{platform,governance,identity}/` + `tests/integration/` | platform, governance, identity and integration tests | 6 + 1 + 6 + 4 files / 22 + 4 + 53 + 13 tests | green 2026-12-14 — includes U-101..U-106, the T01-002 schema-mapping test and C01-03's schema/token files; the identity integration rows pass against the disposable Neon branch and self-skip when no `DATABASE_URL` is set |
+| `modules/classes/` | classes module | 3 source files | implemented 2026-12-15 — `schema`, `service`, `index` (C01-04: OP-CLASS-01..08, RD-CLASS-01's read surface, `isEnrolled`) |
+| `tests/unit/{platform,governance,identity,classes}/` + `tests/integration/` | platform, governance, identity, class and integration tests | 6 + 1 + 6 + 1 + 5 files / 22 + 4 + 53 + 15 + 18 tests | green 2026-12-15 — includes U-101..U-106, the T01-002 schema-mapping test, C01-03's schema and token files and C01-04's class schema file; the identity and class integration rows pass against the disposable Neon branch (I-101..I-106, I-108, I-109 and OP-AUTH-01..06, OP-CLASS-01..08) and self-skip when no `DATABASE_URL` is set |
 | `.env.example` | environment template | 1 | created 2026-12-14 — eleven keys (three session lifetimes added by C01-01), two empty secrets, provider-key pattern commented |
 | `.github/workflows/ci.yml` | push pipeline | 1 | created 2026-12-14 — four jobs, local run green; first push pending |
 | Gate at exit | G4 — roadmap §6 says G2, superseded per plan decision (TASKS.md §M03) | SIGNED OFF 2026-12-07 — engine + harness chapters accepted; UI chapters C03-03..C03-05 deferred to the M00 scaffold |
@@ -123,7 +124,7 @@ M00 scaffold decision; they are tracked in `TASKS.md` as BLOCKED.
 Evidence reports: `C00-01-SCAFFOLD-REPORT.md`, `C00-02-GOVERNANCE-AUDIT.md`,
 `C00-03-CI-EVIDENCE.md`.
 
-## 7. M01 — Platform DB and Auth (C01-01, C01-02, C01-03, 2026-12-14)
+## 7. M01 — Platform DB and Auth (C01-01, C01-02, C01-03, C01-04; 2026-12-14/15)
 
 | Item | Status |
 | :--- | :--- |
@@ -138,17 +139,21 @@ Evidence reports: `C00-01-SCAFFOLD-REPORT.md`, `C00-02-GOVERNANCE-AUDIT.md`,
 | T01-012 counter index | IMPLEMENTED — `login_attempts_identifier_attempted_at_idx` counts the window; a UNIQUE constraint is unusable because the frozen design retains every attempt (F-113) |
 | T01-006 reset and change | IMPLEMENTED — `modules/identity/service.ts`: `requestReset` (OP-AUTH-04: three per identifier per hour counted over the `verifications` rows, `accepted: true` for a known and an unknown identifier alike), `confirmReset` (OP-AUTH-05: the single-use token claimed by the transaction's own predicate, fifteen-minute expiry, new secret under the account's role floor, every session of the account revoked, the flag set) and `changeCredential` (OP-AUTH-06: own account, per-role floor, flag cleared, `reset_required` left for `active`, every other session revoked); A-08's gate was already `decideGuard`, so the chapter added `requireSessionActor` as the seam for the one write that stays open |
 | `verifications` corrections | DONE — `verifications.identifier` was `text` while `DATA-DICTIONARY.md` §2 declares `citext` (F-120), and `drizzle-kit generate` writes `"undefined"."citext"` for a `customType` column inside an `ALTER` (F-121). Migration `0002_faithful_joshua_kane` was generated, its statement corrected by hand to `SET DATA TYPE citext USING "identifier"::citext`, applied to the branch (three rows in `drizzle.__drizzle_migrations`) and followed by a `db:generate` that reports no drift |
-| Tests | PASS — unit: 26 files / 160 tests (U-103 6, U-104 13, U-105 12, U-106 5, plus C01-03's 12 schema, 4 token and 3 reset-rule cases); integration: 4 files / 13 tests, all green against the disposable Neon branch (I-101..I-105, I-106 and OP-AUTH-01..06), and the same suite skips its 9 identity scenarios when no `DATABASE_URL` is set (4 tests still run), which is what CI does today; typecheck and lint exit 0 |
-| Gate at exit | G10 (M01) — plan set approved 2026-12-06; the chapters ran on the human build prompts. M01 is not complete: C01-04 and C01-05 remain |
+| T01-007 classes module | IMPLEMENTED — `modules/classes/{schema,service,index}.ts`: OP-CLASS-01..08 over one ownership predicate (`classes.teacher_id = $actor AND archived_at IS NULL`), so a foreign class, an archived class and a class that never existed answer the same `NOT_FOUND` body (I-108); `issueCode` mints six characters from a 31-character unambiguous alphabet with `crypto.randomInt` and retries a collision inside a savepoint, `rotate: true` revokes the previous code in the same transaction (FR-CLASS-006); `joinClass` resolves the code, its lifetime and the class state in one query, so expired, revoked, unknown and archived-class codes all answer the single FR-CLASS-002 message (I-109) and `class_enrollments_live_unique` answers the duplicate; `removeStudent` sets `removed_at` so attempts keep their reference and the student can be added again; read surface `listClassesForTeacher`, `getClassForTeacher`, `listRoster` and the shared `isEnrolled(studentId, classId)` |
+| FR-CLASS-005 last activity and OP-CLASS-03 audit | PARTIAL (F-126) — `listRoster` returns the enrollment date only (the last-activity column needs `learning_events`, M08) and `archiveClass` cannot refuse a class with an open assessment (`assessments`, M05) and writes no audit row |
+| Class rate limits | NOT RUN (F-124) — the per-hour limits of OP-CLASS-01/02/04/06 and the 60-per-minute write default of `API-SPEC.md` §12 need a persisted counter that M01 does not have; none was faked in memory, and `API-SPEC-CLASSES.md` records the contract and the gap |
+| `/gabung` join screen | NOT RUN (C01-05) — `CHAPTER-MAP.md` places the screen in C01-04 while T01-010 assigns it to C01-05 with `E-103` and the sign-in screens (F-127); the module and its integration rows are this chapter's acceptance |
+| Tests | PASS — unit: 27 files / 175 tests (U-103 6, U-104 13, U-105 12, U-106 5, C01-03's 12 schema, 4 token and 3 reset-rule cases, C01-04's 15 class-schema cases); integration: 5 files / 18 tests, all green against the disposable Neon branch (I-101..I-106, I-108, I-109 and OP-AUTH-01..06, OP-CLASS-01..08), and the same suite skips its 14 identity and class scenarios when no `DATABASE_URL` is set (4 tests still run), which is what CI does today; typecheck and lint exit 0; `npm run db:generate` reports no schema change, so C01-04 needed no migration |
+| Gate at exit | G10 (M01) — plan set approved 2026-12-06; the chapters ran on the human build prompts. M01 is not complete: C01-05 remains |
 
 Task status words follow `TASKS.md` §1: a task reads `DONE` only once M01's Definition of Done is
 met, so the rows above say `IMPLEMENTED` for their chapter scope.
 
 Evidence reports: `C01-01-DB-AUTH-REPORT.md`, `C01-02-IDENTITY-REPORT.md`,
-`C01-03-IDENTITY-CREDENTIAL-REPORT.md`.
+`C01-03-IDENTITY-CREDENTIAL-REPORT.md`, `C01-04-CLASSES-REPORT.md`.
 
 ---
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-14
+Last Updated: 2026-12-15

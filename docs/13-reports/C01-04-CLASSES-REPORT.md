@@ -90,6 +90,8 @@ Commands, final state:
 | F-128 | `classes_year_teacher_name_key` covers `(academic_year_id, teacher_id, name)` without a `WHERE archived_at IS NULL` clause, unlike `class_codes_one_live_per_class` and `class_enrollments_live_unique` | RECORDED — the name of an archived class keeps occupying its slot, so re-creating a class under that name in the same year answers `CONFLICT`. The message says "pada tahun ajaran ini" and the behaviour is defensible for a grade book, but the frozen index decides it; changing it needs a data-design decision |
 | F-129 | `MODULE-MAP.md` §3 named the surface `createClass()`, `rotateJoinCode()`, `joinByCode()`, `listRoster()`, `removeEnrollment()`, `isEnrolled()` while the frozen operations are OP-CLASS-04 `issueCode`, OP-CLASS-05 `revokeCode`, OP-CLASS-06 `joinClass`, OP-CLASS-08 `removeStudent` | CLOSED — the row now lists the implemented surface and the frozen operation ids; no alias was exported, so one name per concept exists in the code (`MODULE-MAP.md` §3 is intent, `API-SPEC.md` §4 is the contract) |
 | F-130 | `IMPLEMENTATION-PLAN.md` §9 asks for FEATURE-SPEC and API-SPEC instances for the auth operations during C01-02; `docs/09-specifications/` holds templates and the eight simulation instances only | OPEN — this chapter created the two class instances it owes; the auth instances belong to a C01-02/C01-03 catch-up or to M01 closure |
+| F-131 | `USER-FLOW.md` UF-02 step 4 says `/gabung` shows "Kode kelas sudah tidak berlaku" for "an expired, revoked or duplicate code", while the implementation answers a duplicate enrollment with `CONFLICT` and the clause "Anda sudah terdaftar di kelas ini." in `fields.code` (the catalogue `message` is the generic conflict sentence) | RECORDED — the frozen contract fixes the dead-code message for the expired and revoked cases only (FR-CLASS-002) and `API-SPEC.md` OP-CLASS-06 groups the duplicate under the same `CONFLICT`; a duplicate is not a dead code, so the two sentences stay distinct. The screen that renders them is C01-05's; keeping one sentence for all three conditions would be a UX-owner edit of UF-02 |
+| F-132 | FR-AUTH-003's acceptance in `PRD.md` and `USER-FLOW.md` UF-02 step 3 promise the **teacher** name on a successful join, while the frozen OP-CLASS-06 response carries `class_id` and `class_name` only | RECORDED — `joinClass` returns exactly the frozen payload and does not read the owner, so C01-05's screen must either fetch the owner through another read or the response contract must gain the field. Not widened here: the frozen response of `API-SPEC.md` §4 wins until it changes |
 | F-115 | An unknown identifier answers faster than a wrong secret at sign-in | OPEN (C01-02) — unchanged: this chapter adds no credential path |
 | F-118 | No mail or SMS provider is approved in M01, so a reset token has no delivery channel | OPEN (C01-03) — unchanged |
 | F-121, F-122, F-123 | the drizzle-kit `citext` `ALTER`, the missing wrong-secret code, the OP-AUTH-06 response without a redirect | RECORDED (C01-03) — unchanged; no migration and no identity operation changed in this chapter |
@@ -137,7 +139,9 @@ Commands, final state:
 1. Wire the disposable branch into CI as repository secrets so the identity and class rows stop being
    skipped (KI-1).
 2. C01-05 (T01-008..T01-011): the admin account lifecycle, the two sign-in screens, the `/gabung`
-   screen (F-127, `E-103`) and the seeds — the first class join a human can perform is that screen.
+   screen (F-127, `E-103`, which also renders the two refusal sentences of F-131 and resolves the
+   teacher name the join payload omits, F-132) and the seeds — the first class join a human can
+   perform is that screen.
 3. Catch up the FEATURE-SPEC/API-SPEC instances for the auth operations (F-130) during C01-05 or at
    M01 closure.
 4. Decide the rate-limit backing store for the write operations (F-124) and the archive-time

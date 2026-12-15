@@ -339,6 +339,13 @@ interface JoinClassResult {
 }
 ```
 
+`API-SPEC.md` §4 freezes these two fields and the implementation adds nothing: the operation does not
+read the class owner. FR-AUTH-003's acceptance and `USER-FLOW.md` UF-02 step 3 also promise the
+teacher name on success, so the screen either resolves it through another read or the response
+contract gains the field (F-132). The duplicate-enrollment refusal is the other sentence of this
+endpoint: `API-SPEC.md` groups it under the same `CONFLICT`, while `USER-FLOW.md` UF-02 step 4
+collapses it into the dead-code text (F-131).
+
 ### Validation Rules
 
 | Field | Rule | Failure behaviour |

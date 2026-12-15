@@ -26,7 +26,7 @@ is DONE only when its milestone's Definition of Done is met).
 | T01-004 | M01 | Role matrix and `requireRole` guard | FR-AUTH-005 | IN PROGRESS — C01-02: `policy.ts` (`requireRole`, `requireSession`, `ROLE_HOME`, revoked/expired/inactive → `AUTH_REQUIRED`, wrong role → `FORBIDDEN`); U-105 green and the I-101/I-102 guard halves green on the branch |
 | T01-005 | M01 | Throttling and lockout via `login_attempts` | FR-AUTH-007 | IN PROGRESS — C01-02: `throttle.ts` sliding ten-minute window (five per identifier, twenty per address), `RATE_LIMITED` with `retry_after_seconds`; U-104 green and I-103 green on the branch (five retained rows, no plaintext identifier) |
 | T01-006 | M01 | Credential reset and change (incl. `must_change_credential`) | FR-AUTH-006 | IN PROGRESS — C01-03: `modules/identity/service.ts` (`requestReset` OP-AUTH-04 with three per identifier per hour counted over `verifications`, `confirmReset` OP-AUTH-05 claiming the single-use token inside a transaction and revoking every session, `changeCredential` OP-AUTH-06 clearing the flag and revoking every other session); I-104, I-105 and I-106 green on the branch, A-08's gate refused with `FORBIDDEN`; `/reset-sandi` and `/ganti-sandi` documented (F-110) |
-| T01-007 | M01 | Classes module: create, join code, enrollment, roster, rotate | FR-CLASS-001–007 | OPEN |
+| T01-007 | M01 | Classes module: create, join code, enrollment, roster, rotate | FR-CLASS-001–007 | IN PROGRESS — C01-04: `modules/classes/{schema,service,index}.ts` (OP-CLASS-01..08, RD-CLASS-01's read surface and the shared `isEnrolled`); one ownership predicate behind every owner operation, so a foreign or archived class answers the same `NOT_FOUND` body as a class that never existed (I-108), and every dead code answers the single FR-CLASS-002 message (I-109) — both green on the disposable Neon branch with 15 unit and 5 integration scenarios added and no migration needed; FR-CLASS-005 is PARTIAL (the roster has the enrollment date, the last activity needs `learning_events`, F-126) and the `/gabung` screen stays with T01-010/C01-05 (F-127) |
 | T01-008 | M01 | Admin account lifecycle (create/deactivate/reactivate, PIN reset) | FR-ADMIN-001, 002 | OPEN |
 | T01-009 | M01 | Sign-in screens (staff + student) | FR-AUTH-001, 002 | OPEN |
 | T01-010 | M01 | Class-join screen (`/gabung`) | FR-AUTH-003 | OPEN |
@@ -161,4 +161,4 @@ is DONE only when its milestone's Definition of Done is met).
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-14
+Last Updated: 2026-12-15
