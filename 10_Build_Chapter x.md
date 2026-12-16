@@ -6,13 +6,13 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C01-05] - [Admin account lifecycle].
+Implement [C02-01] - [Learning module service + schema].
 
 
 
 MILESTONE:
 
-[M01]
+[M02]
 
 
 
