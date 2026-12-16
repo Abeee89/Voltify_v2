@@ -1,8 +1,16 @@
 import 'server-only';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import { hashCredential } from '@/platform/auth/credential-hash';
 import { db } from '@/platform/db/client';
-import { accounts, classEnrollments, classes, sessions, users } from '@/platform/db/schema';
+import {
+  accounts,
+  classEnrollments,
+  classes,
+  cpMappings,
+  sessions,
+  subjects,
+  users,
+} from '@/platform/db/schema';
 import { AppError, isAppError } from '@/platform/errors/app-error';
 import { nextSecretProblem, requireRole, secretPolicyOf, type Role } from '@/modules/identity';
 import {
@@ -11,6 +19,8 @@ import {
   createStaffSchema,
   resetCredentialSchema,
   setUserStatusSchema,
+  upsertCpMappingSchema,
+  type ValidationStatus,
 } from './schema';
 
 /*
@@ -33,10 +43,10 @@ import {
  *   `active`: a reset must never reactivate a deactivated account, and
  *   `users_reset_flag_consistency` holds either way.
  *
- * Two obligations of the frozen contract have no table to read in M01 and are recorded as findings
- * rather than faked: the `audit_logs` row every one of the three operations is specified to write
- * (F-133) and the student account of US-ADMIN-002, which OP-ADMIN-01's role enum does not accept
- * (F-134).
+ * One obligation of the frozen contract has no table to read in M01 or M02 and is recorded as a
+ * finding rather than faked: the `audit_logs` row every audited administrative operation is
+ * specified to write (F-134), which is why OP-ADMIN-01..03 and OP-ADMIN-06 below write none. The
+ * student account of US-ADMIN-002, which OP-ADMIN-01's role enum does not accept, is F-133.
  */
 
 /** The message OP-ADMIN-01 answers when the unique index on `users.email` refuses the insert. */
@@ -45,6 +55,12 @@ const DUPLICATE_EMAIL_MESSAGE = 'Email sudah dipakai akun lain.';
 const UNKNOWN_USER_MESSAGE = 'Pengguna tidak dikenali.';
 /** The message OP-ADMIN-02 answers when the deactivation would leave no active administrator. */
 const LAST_ADMIN_MESSAGE = 'Administrator terakhir tidak dapat dinonaktifkan.';
+/** The message OP-ADMIN-06 answers when the unique index on `(subject_id, cp_code)` refuses it. */
+const DUPLICATE_CP_CODE_MESSAGE = 'Kode CP sudah dipakai mata pelajaran ini.';
+/** `API-ERROR-HANDLING.md` section 3: a reference that does not resolve is named by field. */
+const UNKNOWN_SUBJECT_MESSAGE = 'Mata pelajaran tidak dikenali.';
+/** OP-ADMIN-06's update half names the row it replaces; an identifier that matches none is a field. */
+const UNKNOWN_CP_MESSAGE = 'CP tidak dikenali.';
 
 interface PostgresError {
   readonly code?: string;
@@ -77,6 +93,17 @@ function postgresError(error: unknown): PostgresError | undefined {
 function isUniqueViolation(error: unknown, constraint: string): boolean {
   const failure = postgresError(error);
   return failure?.code === '23505' && failure.constraint === constraint;
+}
+
+/**
+ * Whether the failure is the foreign-key violation of one named constraint. A reference the caller
+ * named but the database cannot resolve (an unknown subject) is answered by field, which is what
+ * `API-ERROR-HANDLING.md` section 3 asks for, and the constraint name keeps the decision from
+ * catching every `23503` in the transaction.
+ */
+function isForeignKeyViolation(error: unknown, constraint: string): boolean {
+  const failure = postgresError(error);
+  return failure?.code === '23503' && failure.constraint === constraint;
 }
 
 /**
@@ -317,4 +344,138 @@ export async function resetCredential(
   });
 
   return { must_change: true };
+}
+
+/** The identifier of the CP row OP-ADMIN-06 wrote. */
+export interface UpsertCpMappingResult {
+  readonly id: string;
+}
+
+/**
+ * OP-ADMIN-06: creates or replaces one CP row of a subject (`FR-ADMIN-003`, `BLK-001`, T02-002).
+ *
+ * The row is identified by `(subject_id, cp_code)`, not by its id: an administrator who opens the
+ * curriculum page for next year types the code of the official document, and the unique index
+ * `cp_mappings_subject_code_key` decides whether that code is already taken. The decision is left
+ * to the index rather than a prior read, so two administrators saving the same code cannot both
+ * pass (`DATABASE-CONSTRAINTS.md` section 4), and the refusal names the field, never the value.
+ *
+ * The transition rule of the contract - `validated` only with an official reference in `element` -
+ * is part of the transport schema (`upsertCpMappingSchema.superRefine`), so it refuses before any
+ * query, and a caller that is not a form (the M02 seed) meets the same rule.
+ *
+ * The `audit_logs` row `API-SPEC.md` section 10 asks for is not written: no milestone has created
+ * the table (F-134), and a fabricated audit trail would be worse than the recorded gap.
+ */
+export async function upsertCpMapping(
+  headers: Headers,
+  input: unknown,
+): Promise<UpsertCpMappingResult> {
+  await requireRole(headers, 'admin');
+  const parsed = upsertCpMappingSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new AppError('VALIDATION_FAILED', { fields: adminFields(parsed.error) });
+  }
+  const { id, subject_id, cp_code, element, statement, validation_status } = parsed.data;
+  const values = { subject_id, cp_code, element, statement, validation_status };
+
+  try {
+    if (id === undefined) {
+      const [created] = await db.insert(cpMappings).values(values).returning({ id: cpMappings.id });
+      if (created === undefined) throw new AppError('INTERNAL');
+      return { id: created.id };
+    }
+    const [updated] = await db
+      .update(cpMappings)
+      .set(values)
+      .where(eq(cpMappings.id, id))
+      .returning({ id: cpMappings.id });
+    if (updated === undefined) {
+      throw new AppError('VALIDATION_FAILED', { fields: { id: UNKNOWN_CP_MESSAGE } });
+    }
+    return { id: updated.id };
+  } catch (error) {
+    if (isUniqueViolation(error, 'cp_mappings_subject_code_key')) {
+      throw new AppError('CONFLICT', { fields: { cp_code: DUPLICATE_CP_CODE_MESSAGE } });
+    }
+    if (isForeignKeyViolation(error, 'cp_mappings_subject_id_fkey')) {
+      throw new AppError('VALIDATION_FAILED', { fields: { subject_id: UNKNOWN_SUBJECT_MESSAGE } });
+    }
+    throw error;
+  }
+}
+
+/** One CP row of the curriculum page, in the shape the CMP-69 row renders. */
+export interface CpMappingEntry {
+  readonly id: string;
+  readonly cp_code: string;
+  readonly element: string;
+  readonly statement: string;
+  readonly validation_status: ValidationStatus;
+}
+
+/** A subject with its CP rows: the unit RD-ADMIN-01's curriculum page lists. */
+export interface CpMappingSubject {
+  readonly subject_id: string;
+  readonly subject_code: string;
+  readonly subject_name: string;
+  readonly subject_phase: string;
+  readonly mappings: readonly CpMappingEntry[];
+}
+
+/**
+ * RD-ADMIN-01's curriculum read: every subject and the CP rows it carries (`FR-ADMIN-003`).
+ *
+ * The page is the administrator's, so the guard is `admin` alone and the read is server-side
+ * (`API-SPEC.md` section 11: a read surface is a page load whose guard is part of the security
+ * contract). Subjects are ordered by their code and rows by their CP code, which is the order an
+ * administrator compares against the official document; a subject without rows answers an empty
+ * list rather than being omitted, because the page must offer it as a place to add the first row.
+ */
+export async function listCpMappings(headers: Headers): Promise<readonly CpMappingSubject[]> {
+  await requireRole(headers, 'admin');
+  const [subjectRows, mappingRows] = await Promise.all([
+    db
+      .select({
+        id: subjects.id,
+        code: subjects.code,
+        name: subjects.name,
+        phase: subjects.phase,
+      })
+      .from(subjects)
+      .orderBy(asc(subjects.code)),
+    db
+      .select({
+        id: cpMappings.id,
+        subject_id: cpMappings.subject_id,
+        cp_code: cpMappings.cp_code,
+        element: cpMappings.element,
+        statement: cpMappings.statement,
+        validation_status: cpMappings.validation_status,
+      })
+      .from(cpMappings)
+      .orderBy(asc(cpMappings.cp_code)),
+  ]);
+
+  const bySubject = new Map<string, CpMappingEntry[]>();
+  for (const row of mappingRows) {
+    const entry: CpMappingEntry = {
+      id: row.id,
+      cp_code: row.cp_code,
+      element: row.element,
+      statement: row.statement,
+      validation_status: row.validation_status,
+    };
+    const rows = bySubject.get(row.subject_id);
+    if (rows === undefined) bySubject.set(row.subject_id, [entry]);
+    else rows.push(entry);
+  }
+
+  return subjectRows.map((subject) => ({
+    subject_id: subject.id,
+    subject_code: subject.code,
+    subject_name: subject.name,
+    subject_phase: subject.phase,
+    mappings: bySubject.get(subject.id) ?? [],
+  }));
 }

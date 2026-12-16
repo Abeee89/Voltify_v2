@@ -13,7 +13,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | :--- | :--- | :--- | :--- |
 | M00 | IN PROGRESS — C00-01..C00-03 implemented 2026-12-14 | milestone closure: prompt 14 → G11 | G10 (M00) record still OPEN in §2 |
 | M01 | IN PROGRESS — C01-01..C01-05 implemented 2026-12-14 (C01-04 on 2026-12-15, C01-05 on 2026-12-16); every chapter of `CHAPTER-MAP.md` is built | milestone closure: the M01 test and completion reports, then G2 | CI skips the identity, class and admin integration rows because the pipeline carries no database secret (KI-1); `AC-08` waits on the human |
-| M02 | IN PROGRESS — C02-01 implemented 2026-12-16 (1 of 5 chapters) | chapter C02-02 (CP mapping service and `/admin/kurikulum`) | `DATABASE_URL` absent, so `0003_noisy_blue_blade` is generated but unapplied and the M02 integration rows are skipped (KI-2) |
+| M02 | IN PROGRESS — C02-01 and C02-02 implemented 2026-12-16 (2 of 5 chapters) | chapter C02-03 (master data: academic years, subjects, class master) | `DATABASE_URL` absent, so `0003_noisy_blue_blade` is generated but unapplied, the M02 integration rows are skipped and no page could be rendered (KI-2) |
 | M03 | DONE (engine chapters) — UI chapters deferred | engine + harness chapters accepted at G4 (signoff 2026-12-07); C03-03..C03-05 move with the M00 scaffold | M00 C00-01 scaffold for the UI chapters |
 | M04 | NOT STARTED | prompt 9 plan after G9 | G9; `BLK-003` for production provider |
 | M05 | NOT STARTED | prompt 9 plan after G9 | G9 |
@@ -215,6 +215,35 @@ sanitisation owed by C02-04 (F-144) and the absent module topic tag (F-145). The
 T02-001's "applies to a disposable branch" line and the M02 integration rows stay `NOT RUN`. Report:
 `docs/13-reports/C02-01-LEARNING-SERVICE-REPORT.md`.
 
+
+**C02-02 (CP mapping)** — the human issued the C02-02 build prompt on 2026-12-16, again with an
+unfilled implementation-scope placeholder, so the chapter was taken from the plan set
+(`CHAPTER-MAP.md` §1 row C02-02, `TASK-BREAKDOWN.md` row T02-002). It implements OP-ADMIN-06
+(`FR-ADMIN-003`) over C02-01's `cp_mappings` table and the first administrative surface of
+`RD-ADMIN-01`. `modules/admin/schema.ts` carries `upsertCpMappingSchema` with the transition rule
+(`validated` requires a non-empty trimmed `element`, refused by a `superRefine` on `fields.element`),
+`modules/admin/service.ts` carries `upsertCpMapping` (insert without `id`, update by primary key with
+it, `CONFLICT { cp_code }` translated from `cp_mappings_subject_code_key`, `VALIDATION_FAILED { id }`
+and `{ subject_id }` for the two missing references, and no audit write — F-134) and the
+`listCpMappings` read grouped by subject; the barrel exports both. The UI is CMP-19
+`components/ui/table.tsx`, CMP-04 `components/ui/textarea.tsx`, CMP-05 `components/ui/select.tsx`
+(native element only, F-148), CMP-69 `components/admin/cp-mapping-row.tsx` (the
+`REQUIRING SCHOOL VALIDATION` marker as text inside a provisional row, and the same row as a card
+below `md`) and CMP-78 `components/admin/cp-mapping-form.tsx` (a new component id, recorded in the
+inventory); `/admin/kurikulum` reveals at most one form from `?cp=`/`?subject=` and redirects after
+`runAction`, and `app/(admin)/admin/layout.tsx` now carries the container, the admin navigation and
+the sign-out for both admin pages. Evidence: typecheck clean, lint exit 0 with 0 problems, 32 files /
+238 unit tests green (U-201's 15 administrative cases among them) and `npm run test:integration` 2
+files / 4 tests green with 5 files / 30 skipped — I-206's eight scenarios are written, self-skipping
+and named, because this environment has no `DATABASE_URL` (KI-2); `npm run db:generate` reports no
+schema change, so C02-02 adds no migration, and `npm run build` fails without environment variables
+while passing with placeholder values, where `/admin` and `/admin/kurikulum` build as dynamic routes.
+The rendered page is `NOT RUN` (no session, no database) and is reported as such. Findings: the
+`CHAPTER-MAP.md` cell that attributes the transition rule to U-203 while `TEST-PLAN.md` defines U-203
+as the publication gate (F-146), the `is_active` flag `listCpMappings` does not select (F-147) and
+the CMP-05 listbox variant the inventory row names but this chapter did not build (F-148). Report:
+`docs/13-reports/C02-02-CP-MAPPING-REPORT.md`.
+
 ## 4. Next Actions
 
 1. Close M01: write the milestone test and completion reports from the green evidence of
@@ -233,7 +262,8 @@ T02-001's "applies to a disposable branch" line and the M02 integration rows sta
    controls, formula panel, modes, hazard overlay, version chip), re-open the deferred tasks, then run
    the e2e and frame-trace obligations.
 6. Apply `0003_noisy_blue_blade` to a disposable Neon branch and run the M02 integration rows
-   (KI-2), then continue M02 with C02-02 (`upsertCpMapping` and `/admin/kurikulum`).
+   (KI-2), including I-206 and the rendered `/admin/kurikulum` page, then continue M02 with C02-03
+   (`/admin/data-master`: academic years, subjects and class master data).
 
 ---
 

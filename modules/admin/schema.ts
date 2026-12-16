@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
 /*
- * Transport schemas of the administrative operations (`API-SPEC.md` section 10, OP-ADMIN-01..03).
+ * Transport schemas of the administrative operations (`API-SPEC.md` section 10, OP-ADMIN-01..03 and
+ * OP-ADMIN-06).
  *
  * Every message is Indonesian and every field error is keyed by the request field name, so a form
  * binds it to an input without a lookup table (`API-ERROR-HANDLING.md` section 5); the mapper at
@@ -92,6 +93,80 @@ export const resetCredentialSchema = z.object({
     .max(RESET_SECRET_MAX_LENGTH, `Kata sandi baru maksimal ${RESET_SECRET_MAX_LENGTH} karakter.`),
 });
 
+// --- OP-ADMIN-06: CP mapping (FR-ADMIN-003) --------------------------------
+
+/**
+ * OP-ADMIN-06: the curriculum code of one CP row (`cp_mappings.cp_code`). The contract names no
+ * bound and the column is `text`, so the transport keeps a ceiling of its own: an unbounded field is
+ * a denial-of-service surface (`API-SPEC.md` section 5), and forty characters holds every code of
+ * the school's document (`CP-DDTK-01`).
+ */
+export const CP_CODE_MAX_LENGTH = 40;
+
+/**
+ * OP-ADMIN-06's `element` is the official reference of the curriculum element. The contract bounds
+ * only `statement`, so this ceiling exists for the same reason as `CP_CODE_MAX_LENGTH`; an empty
+ * value is legal while the row is `provisional`, because the column is `NOT NULL` and the reference
+ * does not exist yet (`BLK-001`).
+ */
+export const CP_ELEMENT_MAX_LENGTH = 500;
+
+/** OP-ADMIN-06: `statement` is one to two thousand characters (`API-SPEC.md` section 10). */
+export const CP_STATEMENT_MAX_LENGTH = 2000;
+
+/** `validation_status` of `cp_mappings`: `validated` only after the school confirms the row. */
+export const VALIDATION_STATUSES = ['provisional', 'validated'] as const;
+
+/** The validation state of one CP row, as the column and the payload both name it. */
+export type ValidationStatus = (typeof VALIDATION_STATUSES)[number];
+
+/**
+ * The transition rule of OP-ADMIN-06 as one sentence: a row becomes `validated` only with an
+ * official reference entered in `element` (`FR-ADMIN-003`, `BLK-001`). It is a cross-field rule, so
+ * it lives in the schema's `superRefine` and is answered as `VALIDATION_FAILED { element }`; the
+ * service cannot enforce it alone, because the caller that writes an already-`validated` row may be
+ * the seed rather than a form.
+ */
+export const VALIDATED_NEEDS_ELEMENT_MESSAGE =
+  'Rujukan resmi pada kolom elemen wajib diisi sebelum CP divalidasi.';
+
+/**
+ * OP-ADMIN-06: one CP row, created when `id` is absent and replaced when it is present.
+ *
+ * `element` may be empty - that is what a provisional row looks like - and the `superRefine` below
+ * refuses an empty `element` only once the row claims to be `validated`.
+ */
+export const upsertCpMappingSchema = z
+  .object({
+    id: z.uuid('CP tidak dikenali.').optional(),
+    subject_id: z.uuid('Mata pelajaran tidak dikenali.'),
+    cp_code: z
+      .string('Kode CP wajib diisi.')
+      .trim()
+      .min(1, 'Kode CP wajib diisi.')
+      .max(CP_CODE_MAX_LENGTH, `Kode CP maksimal ${CP_CODE_MAX_LENGTH} karakter.`),
+    element: z
+      .string('Elemen wajib diisi.')
+      .trim()
+      .max(CP_ELEMENT_MAX_LENGTH, `Elemen maksimal ${CP_ELEMENT_MAX_LENGTH} karakter.`),
+    statement: z
+      .string('Rumusan CP wajib diisi.')
+      .trim()
+      .min(1, 'Rumusan CP wajib diisi.')
+      .max(CP_STATEMENT_MAX_LENGTH, `Rumusan CP maksimal ${CP_STATEMENT_MAX_LENGTH} karakter.`),
+    validation_status: z.enum(VALIDATION_STATUSES, 'Status validasi tidak dikenali.'),
+  })
+  .superRefine((value, context) => {
+    if (value.validation_status === 'validated' && value.element === '') {
+      context.addIssue({
+        code: 'custom',
+        path: ['element'],
+        message: VALIDATED_NEEDS_ELEMENT_MESSAGE,
+      });
+    }
+  });
+
+export type UpsertCpMapping = z.infer<typeof upsertCpMappingSchema>;
 export type CreateStaff = z.infer<typeof createStaffSchema>;
 export type SetUserStatus = z.infer<typeof setUserStatusSchema>;
 export type ResetCredential = z.infer<typeof resetCredentialSchema>;

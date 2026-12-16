@@ -1,5 +1,6 @@
 /*
- * Administrative module public entry (M01 chapter C01-05, tasks T01-008/T01-009).
+ * Administrative module public entry (M01 chapter C01-05, tasks T01-008/T01-009; M02 chapter C02-02,
+ * task T02-002).
  *
  * The entry points of the platform import this file and nothing below it (`SDD.md` section 5), so
  * the driver-error reader and the ownership predicate of the reset stay private. The barrel is
@@ -8,18 +9,24 @@
  * limits imports `modules/admin/schema.ts` directly.
  */
 
-// --- Operations (OP-ADMIN-01..03) -------------------------------------------
+// --- Operations (OP-ADMIN-01..03, OP-ADMIN-06) ------------------------------
 
 export {
   createStaff,
   resetCredential,
   setUserStatus,
+  upsertCpMapping,
   type CreateStaffResult,
   type ResetCredentialResult,
   type SetUserStatusResult,
+  type UpsertCpMappingResult,
 } from './service';
 
-// --- Transport schemas -----------------------------------------------------
+// --- Read surface (RD-ADMIN-01's curriculum page) ---------------------------
+
+export { listCpMappings, type CpMappingEntry, type CpMappingSubject } from './service';
+
+// --- Transport schemas ------------------------------------------------------
 
 export {
   adminFields,
@@ -27,7 +34,11 @@ export {
   createStaffSchema,
   resetCredentialSchema,
   setUserStatusSchema,
+  upsertCpMappingSchema,
   ADMIN_SECRET_MIN_LENGTH,
+  CP_CODE_MAX_LENGTH,
+  CP_ELEMENT_MAX_LENGTH,
+  CP_STATEMENT_MAX_LENGTH,
   EMAIL_MAX_LENGTH,
   MANAGED_STATUSES,
   RESET_SECRET_MAX_LENGTH,
@@ -36,7 +47,11 @@ export {
   STAFF_ROLES,
   STAFF_SECRET_MAX_LENGTH,
   STAFF_SECRET_MIN_LENGTH,
+  VALIDATED_NEEDS_ELEMENT_MESSAGE,
+  VALIDATION_STATUSES,
   type CreateStaff,
   type ResetCredential,
   type SetUserStatus,
+  type UpsertCpMapping,
+  type ValidationStatus,
 } from './schema';

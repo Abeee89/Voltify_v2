@@ -18,8 +18,8 @@ be ported, and its palette, radius and focus ring are replaced by tokens.
 | CMP-01 | `Button` | `button` | primary, secondary, quiet, danger; three sizes | default, hover, focus, pressed, disabled, loading | Keeps its width in the loading state; icon-only use is forbidden here, use CMP-02 | Every surface |
 | CMP-02 | `IconButton` | `button` | ghost, outline | same as CMP-01 | Requires an accessible name from a visually hidden label or `aria-label` | Header, close buttons, row actions |
 | CMP-03 | `Input` | `input` | text, password with reveal, code | default, focus, invalid, disabled, read-only | `aria-describedby` links the helper and the error text; `aria-invalid` on failure | Forms, filters |
-| CMP-04 | `Textarea` | `textarea` | auto-grow up to 8 rows | same as CMP-03 | Character counter is announced only past 80 % of the limit | Notes, question stems, tutor composer |
-| CMP-05 | `Select` | `select` | native on mobile, listbox on desktop | default, open, disabled | The native element is kept where a long list is expected, so the platform picker is used | Filters, class and year pickers |
+| CMP-04 | `Textarea` | `textarea` | auto-grow up to 8 rows | same as CMP-03 | Character counter is announced only past 80 % of the limit | Notes, question stems, tutor composer; as built in C02-02: label, helper, error and auto-grow, no counter yet |
+| CMP-05 | `Select` | `select` | native on mobile, listbox on desktop | default, open, disabled | The native element is kept where a long list is expected, so the platform picker is used | Filters, class and year pickers; as built in C02-02 as the native element only — the desktop listbox is not built (F-148) |
 | CMP-06 | `Checkbox` | `checkbox` | single, group | default, checked, indeterminate, disabled | 44 px label target; the label is the whole row | Options, filters, bulk actions |
 | CMP-07 | `RadioRow` | `radio` | single choice | default, selected, focus, disabled | The whole row is a label; selection is visible without colour | Assessment options |
 | CMP-08 | `Switch` | `switch` | on, off | default, checked, disabled | State is announced as `on` or `off`, never as `checked` alone | Hazard mode, active flags |
@@ -33,7 +33,7 @@ be ported, and its palette, radius and focus ring are replaced by tokens.
 | CMP-16 | `Tooltip` | `div` | text only | hidden, visible | Never the only source of a label; appears on focus and on hover | Icon buttons, engine version |
 | CMP-17 | `Toast` | `div` | success, error, neutral | entering, visible, dismissed | `role="status"` for success, `role="alert"` for error; no auto-dismiss for an error | Saves, copies, background failures |
 | CMP-18 | `Progress` | `div` | linear, determinate only | value changes | Exposes `aria-valuenow` with a text label beside it | Module completion, quota usage |
-| CMP-19 | `Table` | `table` | compact, comfortable | static, sorted, empty | Real `th` with `scope`, a caption, and a mobile card fallback | Roster, results, bank of questions, users |
+| CMP-19 | `Table` | `table` | compact, comfortable | static, sorted, empty | Real `th` with `scope`, a caption, and a mobile card fallback | Roster, results, bank of questions, users, admin curriculum; as built in C02-02 with its own scroll container and `scope="col"` on every header |
 | CMP-20 | `Skeleton` | `div` | row, block, card | static | `aria-hidden`, with one polite announcement per region when content arrives | Every list and chart |
 | CMP-21 | `Pagination` | `nav` | cursor, page | static | Current page announced; the export has no pagination and uses none | Lists with more than 20 rows |
 
@@ -129,6 +129,7 @@ above was already assigned when they landed.
 | CMP-68 | `QuotaForm` | form | student scope, class scope | idle, invalid, saved | States the `tokens >= requests x 200` rule as helper text | Admin AI usage |
 | CMP-69 | `CpMappingRow` | CMP-19 row | provisional, validated | default, needs reference | The `REQUIRING SCHOOL VALIDATION` marker is text inside the row while `BLK-001` is open | Admin curriculum |
 | CMP-70 | `CredentialSheet` | CMP-13 | password, PIN | idle, saving, error, success | Policy hint per role; the confirmation field is validated against the new secret | Settings, forced change |
+| CMP-78 | `CpMappingForm` | form | create, edit | idle, submitting, invalid field, conflict, saved | Four fields whose ids are the request field names, so the error banner can focus the first invalid one; the status helper states the `validated` rule before it is submitted | `/admin/kurikulum`; reached from CMP-69's edit link |
 
 ## 8. Composition Rules
 
