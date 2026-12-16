@@ -29,9 +29,9 @@ import {
   nextSecretProblem,
   resetConfirmationSchema,
   resetRequestSchema,
+  secretPolicyOf,
   staffCredentialsSchema,
   studentCredentialsSchema,
-  type SecretPolicy,
 } from './schema';
 import {
   assertResetRequestAllowed,
@@ -236,11 +236,6 @@ export async function signOut(headers: Headers): Promise<{ redirect: string }> {
  */
 
 const MINUTE_MS = 60_000;
-
-/** `AUTH-RBAC.md` section 1: a student's next secret is a PIN or a password, a staff member's is a password. */
-function secretPolicyOf(role: Role): SecretPolicy {
-  return role === 'student' ? 'student' : 'staff';
-}
 
 /** One answer for every unusable token: missing, already used, expired or without an account. */
 function invalidResetToken(): AppError {

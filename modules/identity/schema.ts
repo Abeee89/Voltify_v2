@@ -1,5 +1,10 @@
 import { z } from 'zod';
 
+// Type-only: `Role` is the guard's own union, and a type import is erased at build time, so this
+// client-safe module still pulls no server-only code. C01-05 reuses the mapping at the end of the
+// file.
+import type { Role } from './policy';
+
 /*
  * Transport schemas of the identity operations (`API-SPEC.md` section 3). Every message is
  * Indonesian and every field error is keyed by the request field name, so a form binds it to an
@@ -140,4 +145,14 @@ export function nextSecretProblem(policy: SecretPolicy, secret: string): string 
   return policy === 'student'
     ? `PIN minimal 6 angka, atau kata sandi minimal ${SECRET_MIN_LENGTH} karakter.`
     : `Kata sandi minimal ${SECRET_MIN_LENGTH} karakter.`;
+}
+
+/**
+ * `AUTH-RBAC.md` section 1: a student's secret is a PIN or a password, a staff member's is a
+ * password. One definition for the platform: the reset confirmation, the credential change, the
+ * administrative reset and the account creation all read this mapping, so no two paths can disagree
+ * about which floor applies to a role.
+ */
+export function secretPolicyOf(role: Role): SecretPolicy {
+  return role === 'student' ? 'student' : 'staff';
 }

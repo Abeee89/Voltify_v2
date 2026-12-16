@@ -1,0 +1,48 @@
+users: 4
+accounts: 4
+sessions: 1
+verifications: 2
+login_attempts: 7
+academic_years: 1
+subjects: 1
+classes: 1
+class_codes: 1
+class_enrollments: 2
+users [
+ {
+  "id": "6b30143d-d705-55e9-962b-60710ddb5ef2",
+  "role": "admin",
+  "email": "admin@example.test",
+  "username_nisn": null,
+  "status": "active",
+  "must_change_credential": false
+ },
+ {
+  "id": "9b3cb46c-3d29-563b-bac2-94d9c6e169aa",
+  "role": "teacher",
+  "email": "guru1@example.test",
+  "username_nisn": null,
+  "status": "active",
+  "must_change_credential": false
+ },
+ {
+  "id": "76199ebe-16e4-5cc1-b516-8e8b3c4cf110",
+  "role": "student",
+  "email": null,
+  "username_nisn": "siswa01",
+  "status": "active",
+  "must_change_credential": false
+ },
+ {
+  "id": "2b7988d8-be0d-53d2-b38d-d0ff090b6111",
+  "role": "student",
+  "email": null,
+  "username_nisn": "siswa02",
+  "status": "active",
+  "must_change_credential": false
+ }
+]
+academic_years [{"id":"50aadca0-23ff-53af-92bc-e53db9ae5149","name":"2025/2026","is_active":true}]
+classes [{"id":"c09d9080-0dfe-5892-88c2-8e7cc2c13a04","name":"X TITL 1","teacher_id":"9b3cb46c-3d29-563b-bac2-94d9c6e169aa","subject_id":"fdb4c0f0-c2e6-5da5-9ab2-5545ef138d46","academic_year_id":"50aadca0-23ff-53af-92bc-e53db9ae5149"}]
+class_codes [{"id":"98cf6909-ff8d-5849-9061-f143731c64b6","code":"DEMO01","class_id":"c09d9080-0dfe-5892-88c2-8e7cc2c13a04","live":true}]
+class_enrollments [{"id":"f8ad68aa-d6f3-514c-a4d3-e856f3ddcb1f","class_id":"c09d9080-0dfe-5892-88c2-8e7cc2c13a04","student_id":"76199ebe-16e4-5cc1-b516-8e8b3c4cf110","removed_at":null},{"id":"7e1a6c08-02df-425f-9092-0c7a767a25dd","class_id":"c09d9080-0dfe-5892-88c2-8e7cc2c13a04","student_id":"2b7988d8-be0d-53d2-b38d-d0ff090b6111","removed_at":null}]

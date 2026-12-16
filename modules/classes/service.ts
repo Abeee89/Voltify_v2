@@ -608,3 +608,41 @@ export async function isEnrolled(studentId: string, classId: string): Promise<bo
     .limit(1);
   return Boolean(row);
 }
+
+/** One row of RD-CLASS-02: the class the calling student is enrolled in, with its teacher. */
+export interface OwnEnrollment {
+  readonly class_id: string;
+  readonly class_name: string;
+  readonly teacher_name: string;
+}
+
+/**
+ * RD-CLASS-02: the enrollments of the calling student only (`API-SPEC.md` section 11), with the
+ * name of each class and of its teacher. Archived classes are excluded, so the list a student sees
+ * is the set of classes that are still taught.
+ *
+ * The teacher name is resolved here because the frozen response of OP-CLASS-06 carries only
+ * `class_id` and `class_name`, while `FR-AUTH-003` and `USER-FLOW.md` UF-02 step 3 promise the
+ * student the teacher as well (F-132). The join screen reads this surface after a successful join
+ * instead of extending the operation that A-12's suite pins (E-103).
+ */
+export async function listOwnEnrollments(headers: Headers): Promise<readonly OwnEnrollment[]> {
+  const actor = await requireRole(headers, 'student');
+  return db
+    .select({
+      class_id: classes.id,
+      class_name: classes.name,
+      teacher_name: users.name,
+    })
+    .from(classEnrollments)
+    .innerJoin(classes, eq(classes.id, classEnrollments.class_id))
+    .innerJoin(users, eq(users.id, classes.teacher_id))
+    .where(
+      and(
+        eq(classEnrollments.student_id, actor.userId),
+        isNull(classEnrollments.removed_at),
+        isNull(classes.archived_at),
+      ),
+    )
+    .orderBy(asc(classes.name));
+}

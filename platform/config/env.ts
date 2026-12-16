@@ -14,6 +14,14 @@ import { z } from 'zod';
 export const logLevelSchema = z.enum(['debug', 'info', 'warn', 'error']);
 export type LogLevel = z.infer<typeof logLevelSchema>;
 
+/**
+ * A seed-only variable, absent from a runtime that never seeds: the template leaves it empty and an
+ * empty value means "not set" (`SEED-DATA-STRATEGY.md` section 3). A value that is present is
+ * validated like any other.
+ */
+const blankAsAbsent = <T extends z.ZodType>(inner: T) =>
+  z.preprocess((value) => (typeof value === 'string' && value.trim() === '' ? undefined : value), inner.optional());
+
 export const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
   AUTH_SECRET: z.string().min(1),
@@ -26,6 +34,12 @@ export const envSchema = z.object({
   SESSION_STUDENT_DAYS: z.coerce.number().int().positive().default(30),
   SESSION_TEACHER_DAYS: z.coerce.number().int().positive().default(7),
   SESSION_ADMIN_HOURS: z.coerce.number().int().positive().default(8),
+
+  // The administrator the reference seed creates (`SEED-DATA-STRATEGY.md` section 3). Optional:
+  // only a seeding run needs them, and the seed itself names whichever one is missing.
+  SEED_ADMIN_NAME: blankAsAbsent(z.string()),
+  SEED_ADMIN_EMAIL: blankAsAbsent(z.email()),
+  SEED_ADMIN_SECRET: blankAsAbsent(z.string()),
 });
 
 export type Env = z.infer<typeof envSchema>;

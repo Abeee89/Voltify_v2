@@ -34,6 +34,8 @@ export {
   type CreateClassResult,
   type IssueCodeResult,
   type JoinClassResult,
+  listOwnEnrollments,
+  type OwnEnrollment,
   type OkResult,
   type RosterEntry,
 } from './service';
