@@ -6,7 +6,7 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C02-01] - [Learning module service + schema].
+Implement [C02-02] - [CP mapping (`admin`)].
 
 
 
