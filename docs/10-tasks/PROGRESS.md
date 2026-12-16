@@ -180,7 +180,7 @@ all (F-133), `audit_logs` does not exist so the "audited" note of the three oper
 than `SEED-DATA-STRATEGY.md` §4 (F-135), Next's route announcer carries `role="alert"` in every
 document so a refusal can only be asserted by caption (F-136), and the admin module writes
 `users`/`accounts`/`sessions` directly where `MODULE-MAP.md` §4 rule 1 asks for the owner's exported
-function (F-137). Evidence: typecheck and lint clean, 28 files / 188 unit tests green (13 new), and
+function (F-137). Evidence: typecheck and lint clean, 29 files / 195 unit tests green (20 new), and
 `npm run test:integration` passed 26 of 26 against the disposable branch with I-107/A-12 among them,
 against a branch that also carried the demo tier; `npx playwright test` passed 14 of 14 twice in a
 row without a reseed between the runs (E-101..E-104). Report:
@@ -208,4 +208,4 @@ row without a reseed between the runs (E-101..E-104). Report:
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-15
+Last Updated: 2026-12-16

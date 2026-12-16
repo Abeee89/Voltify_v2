@@ -20,7 +20,7 @@ it module by module.
 | `analytics` | Progress projection, misconception heatmap, activity log, CSV export | `learning_events`, `student_progress` | `assessment`, `learning`, `ai-feedback`, `ai-tutor` | `FR-ANALYTICS-001`–`FR-ANALYTICS-005` |
 | `engagement` | Notes, flashcards, badge awards | `notes`, `flashcards`, `flashcard_reviews`, `student_badges` | `learning`, `assessment` | `FR-EXTRA-001`, `FR-EXTRA-002`, `FR-EXTRA-003` |
 | `notifications` | Three-event notification records and read state | `notifications` | `assessment`, `ai-feedback`, `classes` | `FR-NOTIF-001`, `FR-NOTIF-002`, `FR-NOTIF-003` |
-| `admin` | Account lifecycle (create a teacher or administrator, activate/deactivate, reset a credential) — `FR-ADMIN-001`/`FR-ADMIN-002` as built in C01-05 — plus academic years, class master data, CP mapping and the AI usage view of M02 | writes `users`, `accounts`, `sessions` (the direct write recorded as F-137); `academic_years`, `cp_mappings` | `identity` (guards, `secretPolicyOf`, hashing), `classes` (the teacher scope of a reset), `ai-core` (read) | `FR-ADMIN-001`, `FR-ADMIN-002`, `FR-ADMIN-003`, `FR-ADMIN-004` |
+| `admin` | Account lifecycle (create a teacher or administrator, activate/deactivate, reset a credential) — `FR-ADMIN-001`/`FR-ADMIN-002` as built in C01-05 — plus academic years, class master data, CP mapping and the AI usage view of M02 | writes `users`, `accounts`, `sessions` (the direct write recorded as F-137); `academic_years`, `cp_mappings` | `identity` (guards, `secretPolicyOf`, hashing); reads `classes` and `class_enrollments` directly for the teacher scope of a reset (F-137), and `ai-core` (read) in M02 | `FR-ADMIN-001`, `FR-ADMIN-002`, `FR-ADMIN-003`, `FR-ADMIN-004` |
 
 ## 2. Dependency Graph
 
