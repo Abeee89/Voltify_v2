@@ -10,8 +10,12 @@ Square brackets in the tree are Next.js dynamic route segments, not documentatio
 
 ```text
 /
+├─ playwright.config.ts          e2e runner: one worker, demo dataset, dev server reuse
 ├─ app/                          routing and entry points only
 │  ├─ (public)/                  minimal shell; each route runs its own guard
+│  │  ├─ layout.tsx              the centred card shell of the five entry screens
+│  │  ├─ actions.ts              OP-AUTH-03 sign-out, shared by every member shell
+│  │  ├─ _lib/                   guard helpers (visitor.ts) and the sign-in mode switch
 │  │  ├─ masuk/                  sign-in (teacher, admin)
 │  │  ├─ siswa/masuk/            student sign-in with username/NISN
 │  │  ├─ reset-sandi/            reset link: new secret from a tokenised link (OP-AUTH-05)
@@ -47,6 +51,7 @@ Square brackets in the tree are Next.js dynamic route segments, not documentatio
 │        └─ health/route.ts
 ├─ components/
 │  ├─ ui/                        shadcn/ui primitives, copied and owned here
+│  ├─ auth/                      sign-in, reset, join and change forms; error-notice readers
 │  ├─ learning/                  module reader, formula renderer
 │  ├─ simulation/                harness, controls, scenes, formula panel
 │  ├─ assessment/                question, option, timer, review
@@ -71,6 +76,7 @@ Square brackets in the tree are Next.js dynamic route segments, not documentatio
 │  └─ admin/{service,schema,index}.ts
 ├─ platform/
 │  ├─ db/{client.ts,schema/,migrations/}   Drizzle schema and generated migrations
+│  ├─ db/seed/{connection,namespace,reference,demo}.ts   idempotent seed tiers (SEED-DATA-STRATEGY)
 │  ├─ auth/                               Better Auth configuration and credential primitives
 │  ├─ ai/{providers/,prompts/}             adapters and versioned prompt templates
 │  ├─ config/{env.ts,limits.ts}            validated environment access
@@ -81,7 +87,7 @@ Square brackets in the tree are Next.js dynamic route segments, not documentatio
 ├─ tests/
 │  ├─ unit/                                engine and scoring fixtures
 │  ├─ integration/                         module service tests against a Neon branch
-│  └─ e2e/                                 Playwright student and teacher journeys
+│  └─ e2e/                                 Playwright journeys; support/demo.ts holds the demo accounts
 └─ docs/                                   this documentation tree
 ```
 
@@ -133,7 +139,7 @@ table above is the review checklist.
 | Schema unit tests | `tests/unit/schemas/` | Rejection of invalid payloads at each boundary (`FR-ASSESS-001`) |
 | Service integration tests | `tests/integration/` | Ownership predicates, cross-class denial, transactional notification writes (`NFR-SEC-002`) |
 | AI contract tests | `tests/integration/ai/` | Adapter interface, schema rejection, fallback path with a stubbed provider (`FR-AI-011`, `FR-AI-014`) |
-| End-to-end journeys | `tests/e2e/` | Join, read, simulate, assess, feedback, tutor, teacher review, export |
+│| End-to-end journeys | `tests/e2e/` | Join, sign-in, sign-out and reset (`E-101`..`E-104`), against the demo seed tier: `npm run db:seed:demo -- --allow-demo-host` provides the accounts, and `--reset-demo` restores them |
 
 No test in version 1 calls a paid provider. Provider behaviour is exercised through a stub
 adapter that implements the same interface.

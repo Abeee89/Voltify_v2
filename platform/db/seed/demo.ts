@@ -1,7 +1,17 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { hashCredential } from '../../auth/credential-hash.ts';
-import { academicYears, accounts, classCodes, classEnrollments, classes, users } from '../schema/index.ts';
+import {
+  academicYears,
+  accounts,
+  classCodes,
+  classEnrollments,
+  classes,
+  loginAttempts,
+  users,
+  verifications,
+} from '../schema/index.ts';
 import {
   connectionHost,
   createSeedDb,
@@ -91,23 +101,42 @@ async function insertCredentialAccount(
 }
 
 /**
- * Section 5's `--reset-demo`, in reverse dependency order: enrollments, codes, class, then the
- * people (whose accounts and sessions cascade from `users`). Every statement is keyed by an
- * identifier this file derives from the namespace, so nothing outside the demo dataset is touched
- * even when a person has renamed a row.
+ * `AUTH-RBAC.md` section 7 rule 3: case-fold, then hash. Written out here rather than imported from
+ * `modules/identity`, because this file sits under `platform/` and may not reach into a module
+ * (`PROJECT-STRUCTURE.md` section 3); the values must match, or the sweep below misses rows.
+ */
+function digestIdentifier(identifier: string): string {
+  return createHash('sha256').update(identifier.trim().toLowerCase(), 'utf8').digest('hex');
+}
+
+/**
+ * Section 5's `--reset-demo`, in reverse dependency order: the sign-in throttle and reset tokens of
+ * the demo identifiers, then enrollments, codes, class and the people (whose accounts and sessions
+ * cascade from `users`). Every statement is keyed by an identifier this file derives from the
+ * namespace, so nothing outside the demo dataset is touched even when a person has renamed a row.
+ *
+ * The two counters are part of the reset because they are the rows a demonstration or an end-to-end
+ * run leaves behind: a wrong PIN four times locks the identifier for ten minutes, and three reset
+ * requests fill its hour, so the next run of the same journey would be refused by a limit it did not
+ * reach itself.
  */
 async function deleteDemoRows(db: SeedDb, steps: SeedStep[]): Promise<void> {
-  const demoUserIds = [
-    seededUuid(DEMO_TEACHER.email),
-    ...DEMO_STUDENTS.map((student) => seededUuid(student.username)),
+  const demoIdentifiers = [
+    DEMO_TEACHER.email,
+    ...DEMO_STUDENTS.map((student) => student.username),
   ];
+  const demoUserIds = demoIdentifiers.map((identifier) => seededUuid(identifier));
   const classId = seededUuid(classNaturalKey(DEMO_TEACHER.email));
 
+  await db
+    .delete(loginAttempts)
+    .where(inArray(loginAttempts.identifier_hash, demoIdentifiers.map(digestIdentifier)));
+  await db.delete(verifications).where(inArray(verifications.identifier, demoIdentifiers));
   await db.delete(classEnrollments).where(inArray(classEnrollments.class_id, [classId]));
   await db.delete(classCodes).where(inArray(classCodes.class_id, [classId]));
   await db.delete(classes).where(inArray(classes.id, [classId]));
   await db.delete(users).where(inArray(users.id, demoUserIds));
-  steps.push('reset: demo enrollments, class codes, class and users deleted');
+  steps.push('reset: throttle rows, reset tokens, enrollments, class codes, class and users deleted');
 }
 
 /** The demo rows the run needs, so a caller can build them without touching the database. */

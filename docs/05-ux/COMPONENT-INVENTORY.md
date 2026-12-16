@@ -52,6 +52,20 @@ be ported, and its palette, radius and focus ring are replaced by tokens.
 | CMP-30 | `NotificationPanel` | CMP-13 | list | unread, read, empty | Unread count is text, not a coloured dot alone | Header bell |
 | CMP-31 | `AccountMenu` | CMP-15 | three roles | closed, open | Contains `Pengaturan akun` and `Keluar`; the name is the trigger label | Header |
 
+The seven rows below are the entry screens of `SITEMAP.md` §1, built by C01-05 in
+`components/auth/`. Their identifiers continue the table rather than its section, because every id
+above was already assigned when they landed.
+
+| ID | Component | Base | Variants | States | Accessibility note | Used on |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| CMP-71 | `SignInForm` | form | staff, student | idle, submitting, invalid field, throttled, refused credential | A refused credential shows one caption per mode instead of the session-shaped catalogue sentence of `AUTH_REQUIRED` (F-114); focus moves to the first invalid field | `/masuk`, `/siswa/masuk` |
+| CMP-72 | `ResetRequestForm` | form | one field | idle, submitting, accepted, throttled | The accepted panel is a heading that takes focus; its wording is identical for an identifier no account carries | Inside both sign-in forms (`Lupa kata sandi?`) |
+| CMP-73 | `ResetConfirmForm` | form | one field plus a hidden token | idle, submitting, secret below policy, refused token | A refused token replaces the form with CMP-74, because the field it names has no control to focus | `/reset-sandi` |
+| CMP-74 | `ResetLinkProblem` | CMP-27 | token-less, refused | static | One sentence for both arrivals, with the only remedy that exists as a link | `/reset-sandi` |
+| CMP-75 | `ChangeCredentialForm` | form | student, staff | idle, submitting, wrong current, policy breach | Two fields, both carrying the policy of the role as helper text; the forced change is this page, not CMP-70's sheet, because a flagged session must reach no member surface (`AUTH-RBAC.md` §1 rule 4) | `/ganti-sandi` |
+| CMP-76 | `JoinForm` | form | one field | idle, submitting, joined, dead code, already enrolled | The field up-cases what is typed; the success panel names the class and its teacher and takes focus on its heading (`FR-AUTH-003`) | `/gabung` |
+| CMP-77 | `SignOutButton` | CMP-01 | one | default, pending | Submits `OP-AUTH-03`; the label is `Keluar` | Every member shell |
+
 ## 3. Learning Components
 
 | ID | Component | Base | Variants | States | Accessibility note | Used on |
@@ -143,4 +157,4 @@ be ported, and its palette, radius and focus ring are replaced by tokens.
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-05
+Last Updated: 2026-12-16

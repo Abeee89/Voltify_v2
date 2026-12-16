@@ -98,6 +98,9 @@ if (command === 'counts') {
   await cleanTests();
 } else if (command === 'mint-reset') {
   await mintReset();
+} else if (command === 'clean-attempts') {
+  const result = await pool.query('delete from login_attempts');
+  console.log(`deleted ${result.rowCount} login_attempts row(s)`);
 } else if (command === 'clean-admin') {
   const result = await pool.query('delete from users where email = $1 returning id', [
     'admin@example.test',

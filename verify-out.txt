@@ -1,0 +1,59 @@
+
+> elearning-dasar-listrik@0.0.0 typecheck
+> tsc --noEmit
+
+typecheck=0
+
+> elearning-dasar-listrik@0.0.0 lint
+> eslint app components modules platform tests
+
+lint=0
+
+> elearning-dasar-listrik@0.0.0 test:unit
+> vitest run tests/unit
+
+
+ RUN  v5.1.2 D:/Skripsi/skripsi1
+
+ ❯ tests/unit/engine/determinism.test.ts (2 tests | 1 failed) 5175ms
+   × U-311: fresh-process run byte-identical (node child re-import) 5130ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/engine/determinism.test.ts > U-311: fresh-process run byte-identical (node child re-import)
+TestTimeoutError: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/unit/engine/determinism.test.ts:80:1
+     78| });
+     79|
+     80| test('U-311: fresh-process run byte-identical (node child re-import)',…
+       | ^
+     81|   for (const e of entries) {
+     82|     const local = JSON.stringify(e.run());
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 27 passed (28)
+      Tests  1 failed | 187 passed (188)
+   Start at  18:46:51
+   Duration  9.31s (import 62%, tests 33%, transform 3%, worker 2%)
+
+    Isolate  28 workers spawned · ~798ms startup each (spawn + environment, per file)
+             at least ~2.39s faster with isolate: false — reuses workers across files instead of one per file
+
+unit=1
+
+> elearning-dasar-listrik@0.0.0 test:integration
+> vitest run tests/integration
+
+
+ RUN  v5.1.2 D:/Skripsi/skripsi1
+
+
+ Test Files  6 passed (6)
+      Tests  26 passed (26)
+   Start at  18:47:04
+   Duration  25.23s (tests 85%, import 14%, transform 1%)
+
+integration=0

@@ -1,0 +1,11 @@
+
+ RUN  v5.1.2 D:/Skripsi/skripsi1
+
+ ✓ tests/unit/engine/determinism.test.ts > U-311: same-process repeat: ten runs byte-identical 5ms
+ ✓ tests/unit/engine/determinism.test.ts > U-311: fresh-process run byte-identical (node child re-import) 1521ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  18:48:25
+   Duration  1.94s (tests 94%, transform 3%, import 2%, worker 1%)
+

@@ -13,11 +13,10 @@ import { DEMO, signInAsStudent } from './support/demo';
 
 test.describe('E-103: join a class by code', () => {
   test('the code enrolls the student once and the class appears with its teacher', async ({ page }) => {
-    await signInAsStudent(page, DEMO.joiner.identifier, DEMO.joiner.pin);
-    await expect(page).toHaveURL(/\/siswa$/);
+    await signInAsStudent(page, DEMO.joiner.identifier, DEMO.joiner.pin, /\/siswa$/);
 
     await page.goto('/gabung');
-    // The field upper-cases what the student types, because a class code is upper case.
+    // The field up-cases what the student types, because a class code is upper case.
     await page.fill('#code', DEMO.classCode.toLowerCase());
     await expect(page.locator('#code')).toHaveValue(DEMO.classCode);
     await page.click('form button[type="submit"]');
@@ -29,7 +28,7 @@ test.describe('E-103: join a class by code', () => {
     if (await joined.isVisible()) {
       // UF-02 step 3: the confirmation names the class and its teacher before the student continues.
       await expect(page.getByText(`Guru: ${DEMO.teacherName}`)).toBeVisible();
-      await page.click('text/Mulai belajar');
+      await page.getByRole('link', { name: 'Mulai belajar' }).click();
     } else {
       await page.goto('/siswa');
     }
@@ -39,19 +38,23 @@ test.describe('E-103: join a class by code', () => {
   });
 
   test('an unknown code is refused without revealing whether a class exists', async ({ page }) => {
-    await signInAsStudent(page, DEMO.joiner.identifier, DEMO.joiner.pin);
+    await signInAsStudent(page, DEMO.joiner.identifier, DEMO.joiner.pin, /\/siswa$/);
     await page.goto('/gabung');
     await page.fill('#code', 'ZZZZZZ');
     await page.click('form button[type="submit"]');
-    await expect(page.getByRole('alert')).toContainText('Periksa kembali data yang Anda isi.');
+    // A dead code is a `CONFLICT`, so the banner carries the catalogue sentence of that code and
+    // the field below the input carries the sentence that names the condition.
+    await expect(
+      page.getByText('Data sudah ada atau sedang dalam keadaan yang tidak memungkinkan tindakan ini.'),
+    ).toBeVisible();
     await expect(page.locator('#code-error')).toContainText('Kode kelas sudah tidak berlaku.');
     // The form stays put: the student can try the code the teacher reads out next.
     await expect(page.locator('#code')).toHaveValue('ZZZZZZ');
   });
+
   test('the join screen is behind the student sign-in', async ({ page }) => {
     // RD-AUTH-01: an anonymous visit is sent to the student sign-in, not to the staff one.
     await page.goto('/gabung');
     await expect(page).toHaveURL(/\/siswa\/masuk$/);
   });
-
 });

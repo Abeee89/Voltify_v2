@@ -1,0 +1,21 @@
+
+Running 14 tests using 1 worker
+
+(node:25152) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok  1 [chromium] › tests\e2e\join-class.spec.ts:15:3 › E-103: join a class by code › the code enrolls the student once and the class appears with its teacher (6.2s)
+  ok  2 [chromium] › tests\e2e\join-class.spec.ts:40:3 › E-103: join a class by code › an unknown code is refused without revealing whether a class exists (4.5s)
+  ok  3 [chromium] › tests\e2e\join-class.spec.ts:55:3 › E-103: join a class by code › the join screen is behind the student sign-in (1.7s)
+  ok  4 [chromium] › tests\e2e\sign-in.spec.ts:18:3 › E-101: student sign-in › a PIN sign-in lands on the student home and the join screen is reachable (4.1s)
+  ok  5 [chromium] › tests\e2e\sign-in.spec.ts:31:3 › E-101: student sign-in › the wrong PIN is refused with the credential caption and no field is marked (2.3s)
+  ok  6 [chromium] › tests\e2e\sign-in.spec.ts:43:3 › E-102: staff sign-in › a teacher reaches the teacher dashboard (2.7s)
+  ok  7 [chromium] › tests\e2e\sign-in.spec.ts:48:3 › E-102: staff sign-in › an administrator reaches the administrator home (2.8s)
+  ok  8 [chromium] › tests\e2e\sign-in.spec.ts:53:3 › E-102: staff sign-in › the wrong password is refused with the credential caption and keeps the typed secret (2.4s)
+  ok  9 [chromium] › tests\e2e\sign-in.spec.ts:60:3 › E-102: staff sign-in › a student identifier is not a staff sign-in (2.0s)
+  ok 10 [chromium] › tests\e2e\sign-out-and-reset.spec.ts:25:3 › E-104: sign-out › the session of a signed-out student opens nothing (5.9s)
+  ok 11 [chromium] › tests\e2e\sign-out-and-reset.spec.ts:36:3 › E-104: sign-out › a staff sign-out answers with the staff sign-in form (5.2s)
+  ok 12 [chromium] › tests\e2e\sign-out-and-reset.spec.ts:45:3 › E-104: reset flow › the request is accepted without revealing whether the account exists (3.0s)
+  ok 13 [chromium] › tests\e2e\sign-out-and-reset.spec.ts:65:3 › E-104: reset flow › an unusable reset link is refused instead of asked for a new secret (2.0s)
+  ok 14 [chromium] › tests\e2e\sign-out-and-reset.spec.ts:76:3 › E-104: reset flow › the signed-in half of the journey changes the secret and restores it (15.2s)
+
+  14 passed (1.1m)

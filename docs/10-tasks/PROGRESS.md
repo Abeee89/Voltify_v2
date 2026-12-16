@@ -12,7 +12,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | Milestone | Status | Next action | Blocked by |
 | :--- | :--- | :--- | :--- |
 | M00 | IN PROGRESS — C00-01..C00-03 implemented 2026-12-14 | milestone closure: prompt 14 → G11 | G10 (M00) record still OPEN in §2 |
-| M01 | IN PROGRESS — C01-01..C01-04 implemented 2026-12-14 (C01-04 on 2026-12-15) | C01-05 (admin account lifecycle, sign-in screens, `/gabung`, seeds) after the human issues its build prompt | C01-01..C01-04 need nothing; CI still skips the identity and class integration rows because the pipeline carries no database secret |
+| M01 | IN PROGRESS — C01-01..C01-05 implemented 2026-12-14 (C01-04 on 2026-12-15, C01-05 on 2026-12-16); every chapter of `CHAPTER-MAP.md` is built | milestone closure: the M01 test and completion reports, then G2 | CI skips the identity, class and admin integration rows because the pipeline carries no database secret (KI-1); `AC-08` waits on the human |
 | M02 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M03 | DONE (engine chapters) — UI chapters deferred | engine + harness chapters accepted at G4 (signoff 2026-12-07); C03-03..C03-05 move with the M00 scaffold | M00 C00-01 scaffold for the UI chapters |
 | M04 | NOT STARTED | prompt 9 plan after G9 | G9; `BLK-003` for production provider |
@@ -160,15 +160,44 @@ them; `npm run db:generate` reports no schema change, so the chapter needed no m
 branch is back to zero rows in all ten tables. Report:
 `docs/13-reports/C01-04-CLASSES-REPORT.md`.
 
+Chapter C01-05 (admin account lifecycle) followed on 2026-12-16 and closed the M01 chapter map. It
+made account administration a service (`modules/admin/{schema,service,index}.ts`): `createStaff`
+(OP-ADMIN-01) validates the role and installs the first credential under a twelve-character floor for
+an administrator, `setUserStatus` (OP-ADMIN-02) revokes every session of an account it deactivates
+and refuses the last active administrator under a locking count so two concurrent calls cannot both
+win, and `resetCredential` (OP-ADMIN-03) serves an administrator for any account and a teacher only
+for a student of their own class, setting `reset_required` from `active` alone (an inactive target
+keeps its state and only gains `must_change_credential`). The chapter also built every public screen
+the flow documents — `/masuk`, `/siswa/masuk`, `/gabung`, `/reset-sandi`, `/ganti-sandi` — plus the
+three member shells `/siswa`, `/guru` and `/admin` that `homePathForRole` needs, on the primitives
+CMP-03, CMP-10 and CMP-27 and seven auth components CMP-71..CMP-77 (F-114's per-mode credential
+sentence is what those forms show); and the seeds of the milestone: `platform/db/seed/*` writes
+`roles`, `subjects` and `academic_years` in the reference tier, and the administrator, `guru1`, the
+two students and the class `X TITL 1` with its live code in the demo tier, all under UUIDv5 ids so a
+rerun is idempotent and `--reset-demo` reproducible. Findings: student creation has no operation at
+all (F-133), `audit_logs` does not exist so the "audited" note of the three operations has no table
+(F-134), `SEED_ADMIN_*` is absent from the frozen variable register and the demo tier is narrower
+than `SEED-DATA-STRATEGY.md` §4 (F-135), Next's route announcer carries `role="alert"` in every
+document so a refusal can only be asserted by caption (F-136), and the admin module writes
+`users`/`accounts`/`sessions` directly where `MODULE-MAP.md` §4 rule 1 asks for the owner's exported
+function (F-137). Evidence: typecheck and lint clean, 28 files / 188 unit tests green (13 new), and
+`npm run test:integration` passed 26 of 26 against the disposable branch with I-107/A-12 among them,
+against a branch that also carried the demo tier; `npx playwright test` passed 14 of 14 twice in a
+row without a reseed between the runs (E-101..E-104). Report:
+`docs/13-reports/C01-05-ADMIN-SCREENS-SEEDS-REPORT.md`.
+
 ## 4. Next Actions
 
-1. Implement C01-05 (T01-008..T01-011): the admin account lifecycle, the two sign-in screens, the
-   `/gabung` join screen with `E-103` (F-127) and the seeds; it also builds the pages for
-   `/reset-sandi` and `/ganti-sandi` and gives the class operations their forms.
-2. Wire the disposable Neon branch into CI as repository secrets so the identity and class
-   integration rows stop being skipped (KI-1 of the C01-04 report), and record its ownership.
-3. Catch up the FEATURE-SPEC/API-SPEC instances for the auth operations (F-130) while C01-05 runs or
-   at M01 closure, and decide the rate-limit backing store (F-124).
+1. Close M01: write the milestone test and completion reports from the green evidence of
+   C01-01..C01-05 and raise G2 for the human decision (`AC-01`..`AC-09`; A-02, A-03, A-09, A-10 and
+   A-11 stay `NOT RUN (owning milestone)`, and `AC-05` passes under the M01 reading of
+   `CHAPTER-MAP.md` while `SEED-DATA-STRATEGY.md` §4's full demo volume waits for M02+ tables,
+   F-135).
+2. Wire the disposable Neon branch into CI as repository secrets so the identity, class and admin
+   integration rows stop being skipped (KI-1), and record its ownership.
+3. Decide the three M02-boundary gaps the admin chapter recorded — student creation (F-133), the
+   audit table (F-134) and the direct write to `users`/`accounts`/`sessions` from `modules/admin`
+   (F-137) — together with the rate-limit backing store (F-124).
 4. Close M00 with prompt 14 → G11 (all three chapters implemented; the first push turns `AC-06` from
    PARTIAL to PASS).
 5. M03 follow-up, now unblocked by C00-01: implement C03-03..C03-05 (page shell, scene components,

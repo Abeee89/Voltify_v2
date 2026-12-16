@@ -20,7 +20,7 @@ it module by module.
 | `analytics` | Progress projection, misconception heatmap, activity log, CSV export | `learning_events`, `student_progress` | `assessment`, `learning`, `ai-feedback`, `ai-tutor` | `FR-ANALYTICS-001`–`FR-ANALYTICS-005` |
 | `engagement` | Notes, flashcards, badge awards | `notes`, `flashcards`, `flashcard_reviews`, `student_badges` | `learning`, `assessment` | `FR-EXTRA-001`, `FR-EXTRA-002`, `FR-EXTRA-003` |
 | `notifications` | Three-event notification records and read state | `notifications` | `assessment`, `ai-feedback`, `classes` | `FR-NOTIF-001`, `FR-NOTIF-002`, `FR-NOTIF-003` |
-| `admin` | Academic years, class master data, CP mapping, AI usage view | `academic_years`, `cp_mappings` | `identity`, `ai-core` (read) | `FR-ADMIN-003`, `FR-ADMIN-004` |
+| `admin` | Account lifecycle (create a teacher or administrator, activate/deactivate, reset a credential) — `FR-ADMIN-001`/`FR-ADMIN-002` as built in C01-05 — plus academic years, class master data, CP mapping and the AI usage view of M02 | writes `users`, `accounts`, `sessions` (the direct write recorded as F-137); `academic_years`, `cp_mappings` | `identity` (guards, `secretPolicyOf`, hashing), `classes` (the teacher scope of a reset), `ai-core` (read) | `FR-ADMIN-001`, `FR-ADMIN-002`, `FR-ADMIN-003`, `FR-ADMIN-004` |
 
 ## 2. Dependency Graph
 
@@ -71,7 +71,7 @@ Each module exposes a small surface from `modules/<name>/index.ts`; everything e
 | `analytics` | `recordEvent()`, `getStudentProgress()`, `getClassHeatmap()`, `exportAttemptsCsv()` |
 | `engagement` | `saveNote()`, `createFlashcard()`, `reviewFlashcard()`, `awardBadgeIfEligible()` |
 | `notifications` | `notifyFeedbackReady()`, `notifyAssessmentPublished()`, `remindCodeExpiry()`, `listNotifications()`, `markRead()` |
-| `admin` | `upsertAcademicYear()`, `upsertClassMaster()`, `upsertCpMapping()`, `getAiUsage()` |
+| `admin` | `upsertAcademicYear()`, `upsertClassMaster()`, `upsertCpMapping()`, `getAiUsage()` — as built (C01-05, frozen operation ids of `API-SPEC.md` §10): `createStaff` (OP-ADMIN-01, an administrator's first credential needs twelve characters), `setUserStatus` (OP-ADMIN-02, revokes the sessions of a deactivated account and refuses the last active administrator under a `FOR UPDATE` count), `resetCredential` (OP-ADMIN-03, admin for any account, teacher for a student of their own class; installs a hash, sets `must_change_credential` and revokes every session); `adminSecretFloorProblem`, the three schemas, the constants and the inferred input types of `modules/admin/schema.ts` are exported too |
 
 Functions take an explicit actor context (session identity plus role) as their first argument;
 they never read the session themselves. This makes every authorization decision testable without
@@ -110,4 +110,4 @@ a browser and keeps the guard in one place per entry point.
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-15
+Last Updated: 2026-12-16
