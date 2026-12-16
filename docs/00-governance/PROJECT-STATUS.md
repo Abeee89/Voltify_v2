@@ -58,7 +58,7 @@ Per-prompt gates G10 and G11 follow the same scheme and are enumerated in
 | `docs/09-specifications/` | specification templates, simulation spec instances, module feature/API instances | 4 + 8 + 4 | APPROVED (templates); 8 M03 instances DRAFT — 2026-12-07; `FEATURE-SPEC-CLASSES.md` and `API-SPEC-CLASSES.md` DRAFT — 2026-12-15; `FEATURE-SPEC-CP-MAPPING.md` and `API-SPEC-CP-MAPPING.md` DRAFT — 2026-12-16 |
 | `docs/10-tasks/` | task planning | 5 | APPROVED |
 | `docs/12-deployment/` | deployment | 7 | APPROVED |
-| `docs/13-reports/` | reports | 10 | `C00-01-SCAFFOLD-REPORT.md`, `C00-02-GOVERNANCE-AUDIT.md`, `C00-03-CI-EVIDENCE.md`, `C01-01-DB-AUTH-REPORT.md`, `C01-02-IDENTITY-REPORT.md`, `C01-03-IDENTITY-CREDENTIAL-REPORT.md` DRAFT — 2026-12-14; `C01-04-CLASSES-REPORT.md` DRAFT — 2026-12-15; `C01-05-ADMIN-SCREENS-SEEDS-REPORT.md`, `C02-01-LEARNING-SERVICE-REPORT.md` and `C02-02-CP-MAPPING-REPORT.md` DRAFT — 2026-12-16 |
+| `docs/13-reports/` | reports | 11 | `C00-01-SCAFFOLD-REPORT.md`, `C00-02-GOVERNANCE-AUDIT.md`, `C00-03-CI-EVIDENCE.md`, `C01-01-DB-AUTH-REPORT.md`, `C01-02-IDENTITY-REPORT.md`, `C01-03-IDENTITY-CREDENTIAL-REPORT.md` DRAFT — 2026-12-14; `C01-04-CLASSES-REPORT.md` DRAFT — 2026-12-15; `C01-05-ADMIN-SCREENS-SEEDS-REPORT.md`, `C02-01-LEARNING-SERVICE-REPORT.md`, `C02-02-CP-MAPPING-REPORT.md` and `C02-03-MODULE-AUTHORING-REPORT.md` DRAFT — 2026-12-16 |
 | `modules/simulation/` | engine, harness, index | 11 source files | implemented 2026-12-07 |
 | `tests/unit/engine/` | engine unit tests | 13 files / 81 tests | green — 2026-12-07 |
 | `package.json` + `package-lock.json` | scaffold | 1 + 1 | created 2026-12-14 — exact pins, Node 24 `engines` |

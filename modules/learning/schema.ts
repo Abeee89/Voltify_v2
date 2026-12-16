@@ -232,3 +232,32 @@ export function learningFields(error: z.ZodError): Record<string, string> {
   }
   return fields;
 }
+
+/**
+ * The publication gate of `OP-LEARN-06` (`USER-FLOW.md` UF-09 step 6), decided from what a module
+ * already carries rather than from its rows: the service counts them in one query, the editor keeps
+ * its checklist, and both ask this function, so the rule has one home instead of two (U-203).
+ *
+ * `content` means "a section exists but its body is blank"; `sections` means there is none at all.
+ * They are distinct because the service refuses per request field, and only `sections` names that
+ * field: a blank body is a defect of the section that exists.
+ */
+export const PUBLICATION_GAP_MESSAGES = {
+  objectives: 'Modul harus memiliki minimal satu tujuan pembelajaran.',
+  sections: 'Modul harus memiliki minimal satu bagian.',
+  content: 'Setiap bagian harus memiliki isi.',
+} as const;
+
+export type PublicationGap = keyof typeof PUBLICATION_GAP_MESSAGES;
+
+export function publicationGaps(carried: {
+  readonly objectives: number;
+  readonly sections: number;
+  readonly blankSections: number;
+}): readonly PublicationGap[] {
+  const gaps: PublicationGap[] = [];
+  if (carried.objectives < 1) gaps.push('objectives');
+  if (carried.sections < 1) gaps.push('sections');
+  else if (carried.blankSections > 0) gaps.push('content');
+  return gaps;
+}

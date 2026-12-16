@@ -479,3 +479,69 @@ export async function listCpMappings(headers: Headers): Promise<readonly CpMappi
     mappings: bySubject.get(subject.id) ?? [],
   }));
 }
+
+/** One row of the subject picker of `RD-LEARN-02`'s create form. */
+export interface SubjectOption {
+  readonly subject_id: string;
+  readonly subject_code: string;
+  readonly subject_name: string;
+  readonly subject_phase: string;
+  readonly is_active: boolean;
+}
+
+/**
+ * The subject reference data of the teacher authoring surface (`RD-LEARN-02`, `FR-LEARN-001`).
+ *
+ * `subjects` is this module's table (`MODULE-MAP.md` §1), so the teacher pages ask for the rows
+ * instead of reading them themselves. The list is deliberately not filtered by `is_active`: the
+ * create form offers the active ones, while the editor of an existing module must still be able to
+ * name the subject the module already carries, which may have been retired after it was written.
+ */
+export async function listSubjectOptions(headers: Headers): Promise<readonly SubjectOption[]> {
+  await requireRole(headers, 'teacher', 'admin');
+  return db
+    .select({
+      subject_id: subjects.id,
+      subject_code: subjects.code,
+      subject_name: subjects.name,
+      subject_phase: subjects.phase,
+      is_active: subjects.is_active,
+    })
+    .from(subjects)
+    .orderBy(asc(subjects.code));
+}
+
+/** One row of the CP picker of `RD-LEARN-02`'s metadata form. */
+export interface CpOption {
+  readonly cp_mapping_id: string;
+  readonly cp_code: string;
+  readonly validation_status: ValidationStatus;
+}
+
+/** An identifier that is not a UUID cannot name a subject: the picker answers an empty list. */
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The CP rows a module of one subject may reference (OP-LEARN-01's `cp_mapping_id`).
+ *
+ * The read is open to the two roles that also read the subject list, and it answers with the
+ * validation status because `FR-LEARN-002`'s marker follows the row into the authoring surface. An
+ * absent subject and an identifier that cannot name one answer the same empty list: the picker
+ * offers what exists rather than reporting on what does not.
+ */
+export async function listCpOptions(
+  headers: Headers,
+  subjectId: string,
+): Promise<readonly CpOption[]> {
+  await requireRole(headers, 'teacher', 'admin');
+  if (!UUID_PATTERN.test(subjectId)) return [];
+  return db
+    .select({
+      cp_mapping_id: cpMappings.id,
+      cp_code: cpMappings.cp_code,
+      validation_status: cpMappings.validation_status,
+    })
+    .from(cpMappings)
+    .where(eq(cpMappings.subject_id, subjectId))
+    .orderBy(asc(cpMappings.cp_code));
+}

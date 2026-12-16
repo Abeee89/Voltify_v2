@@ -70,13 +70,18 @@ above was already assigned when they landed.
 
 | ID | Component | Base | Variants | States | Accessibility note | Used on |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| CMP-32 | `ModuleCard` | CMP-12 | student, teacher draft, archived | default, complete, in progress | The whole card is one link; the state is text plus a bar | Student dashboard, module list |
+| CMP-32 | `ModuleCard` | CMP-12 | student, teacher draft, archived | default, complete, in progress | The whole card is one link; the state is text plus a bar. As built in C02-03: the `teacher` and `archived` variants only — the `student` variant and its progress bar arrive with C02-04 (`FR-LEARN-005`) | Student dashboard, module list; as built: `/guru/modul` |
 | CMP-33 | `SectionRail` | nav | horizontal on mobile, vertical on desktop | current, visited, upcoming | `aria-current` on the current section; the rail is not a tab list | Module reading |
 | CMP-34 | `ContentBlock` | article | text, formula, example, procedure, diagram | static | A formula block carries the same content as text in its MathML branch | Module reading |
 | CMP-35 | `Formula` | CMP-34 | inline, display, with substitution | static | KaTeX renders `htmlAndMathml`; the source is also exposed as text in the block's caption | Module reading, formula panel |
-| CMP-36 | `ObjectiveList` | ul | student, authoring | static | The CP row is a separate labelled row, not a list item | Module header |
-| CMP-37 | `MarkdownRenderer` | article | prose, sanitised | static | Sanitised server-side; links inside content are ordinary links with visible text | Module reading, question stems |
+| CMP-36 | `ObjectiveList` | ul | student, authoring | static | The CP row is a separate labelled row, not a list item. As built in C02-03: the `authoring` variant adds the cognitive level and an `Ubah` link | Module header; as built: `/guru/modul/[id]` (both variants via the preview) and `/guru/modul/[id]?pratinjau=1` |
+| CMP-37 | `MarkdownRenderer` | article | prose, sanitised | static | Sanitised server-side; links inside content are ordinary links with visible text. As built in C02-03: a declared subset (headings, paragraphs, ordered and unordered lists, fenced code, rules, bold, italic, inline code, links) built as React elements with no `dangerouslySetInnerHTML` and a scheme allow-list on every `href`; a table, an image, a nested list or a raw HTML block prints as its own source text (F-151) | Module reading, question stems; as built: the section editor's live preview and `/guru/modul/[id]?pratinjau=1` |
 | CMP-38 | `CompletionBar` | CMP-18 | module, attempt | static | Percentage as text beside the bar | Dashboard, module header |
+| CMP-79 | `ModuleMetaForm` | form | create, edit | idle, submitting, invalid field, conflict, saved | Field ids are the request field names, so the failure banner can focus the first invalid one; the CP picker says that the reference is cleared when the subject changes | `/guru/modul?baru=1`, `/guru/modul/[id]?meta=1` |
+| CMP-80 | `ModuleSectionEditor` | form | new, edit | idle, submitting, invalid field, saved, deleting, delete refused | The live preview sits above the actions and is not a second form; `Hapus bagian ini` is a separate form carrying the same section id, and its refusal is its own banner | `/guru/modul/[id]?bagian=baru`, `/guru/modul/[id]?bagian=<id>` |
+| CMP-81 | `ModuleObjectiveEditor` | form | new, edit | idle, submitting, invalid field, saved | The `TP-\d{2}` pattern and the cognitive level are the two helper texts; there is no delete control, because the frozen operation set has none (F-150) | `/guru/modul/[id]?tujuan=baru`, `/guru/modul/[id]?tujuan=<id>` |
+| CMP-82 | `ModuleSectionList` | ol | one row per section | moving, refused | Each move button's accessible name names the section it moves; `Naik`/`Turun` are the keyboard path §9 records, and the position is stated by the `ol` (F-152) | `/guru/modul/[id]` |
+| CMP-83 | `PublishPanel` | section | draft complete, draft incomplete, published | idle, publishing, published, archiving, failed | The missing pieces are a list of sentences rather than colour, and `Terbitkan` is disabled while the list is not empty with the reason stated above it | `/guru/modul/[id]` |
 
 ## 4. Simulation Components
 
@@ -153,6 +158,7 @@ above was already assigned when they landed.
 | A client-side state store | Server rendering plus URL state covers every screen (`TECH-STACK.md` §3); the tutor panel keeps only its open state |
 | A date-picker component | Native `input type="date"` is sufficient for three fields and is better on Android |
 | A drag-and-drop library | Section reordering works with a move-up and move-down control, which is also the keyboard path |
+| A Markdown library | `CMP-37` renders the declared subset that authored material uses (headings, paragraphs, lists, fences, rules, bold, italic, inline code, links) as React elements, so nothing from a body can become executable markup and no third-party parser or sanitiser is shipped; what the subset does not cover prints as source text (F-151) |
 
 ---
 

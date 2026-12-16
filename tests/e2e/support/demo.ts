@@ -16,6 +16,8 @@ export const DEMO = {
   className: 'X TITL 1',
   teacherName: 'Guru Satu',
   classCode: 'DEMO01',
+  /** The one reference subject of the seed (`platform/db/seed/reference.ts`). */
+  subjectCode: 'DDTK',
 } as const;
 
 /**

@@ -3,17 +3,20 @@ import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/platform/db/client';
 import { learningModules, moduleObjectives, moduleSections } from '@/platform/db/schema';
 import { AppError, isAppError } from '@/platform/errors/app-error';
-import { enrolledSubjectIds } from '@/modules/classes';
+import { enrolledSubjectIds, taughtSubjectIds } from '@/modules/classes';
 import { requireRole, type Actor } from '@/modules/identity';
 import {
   archiveModuleSchema,
   COGNITIVE_LEVELS,
   deleteSectionSchema,
   learningFields,
+  MODULE_STATUSES,
   publishModuleSchema,
   reorderSectionsSchema,
   saveModuleMetaSchema,
   saveModuleSchema,
+  PUBLICATION_GAP_MESSAGES,
+  publicationGaps,
   saveObjectiveSchema,
   saveSectionSchema,
   SECTION_CONTENT_TYPES,
@@ -502,16 +505,18 @@ export async function publishModule(
       .from(moduleSections)
       .where(eq(moduleSections.module_id, owned.id));
 
-    const fields: Record<string, string> = {};
-    if ((objectives?.total ?? 0) < 1) {
-      fields.objectives = 'Modul harus memiliki minimal satu tujuan pembelajaran.';
-    }
-    if ((sections?.total ?? 0) < 1) {
-      fields.sections = 'Modul harus memiliki minimal satu bagian.';
-    } else if ((sections?.blank ?? 0) > 0) {
-      fields.sections = 'Setiap bagian harus memiliki isi.';
-    }
-    if (Object.keys(fields).length > 0) {
+    // One rule for the gate, shared with the editor's checklist (`publicationGaps`); the mapping to
+    // the two request fields is this file's, because that is the shape `API-SPEC.md` §5 refuses in.
+    const gaps = publicationGaps({
+      objectives: objectives?.total ?? 0,
+      sections: sections?.total ?? 0,
+      blankSections: sections?.blank ?? 0,
+    });
+    if (gaps.length > 0) {
+      const fields: Record<string, string> = {};
+      for (const gap of gaps) {
+        fields[gap === 'content' ? 'sections' : gap] = PUBLICATION_GAP_MESSAGES[gap];
+      }
       throw new AppError('VALIDATION_FAILED', { fields });
     }
 
@@ -818,5 +823,199 @@ export async function getModuleSequence(
     total: steps.length,
     previous: index > 0 ? (steps[index - 1] ?? null) : null,
     next: index >= 0 ? (steps[index + 1] ?? null) : null,
+  };
+}
+
+// --- Teacher read surface (RD-LEARN-02) ------------------------------------
+
+type ModuleStatus = (typeof MODULE_STATUSES)[number];
+
+/** One row of the author's module list. */
+export interface TeacherModuleSummary {
+  readonly module_id: string;
+  readonly subject_id: string;
+  readonly title: string;
+  readonly summary: string | null;
+  readonly status: ModuleStatus;
+  readonly order_index: number;
+  readonly objective_count: number;
+  readonly section_count: number;
+  readonly published_at: Date | null;
+}
+
+/**
+ * RD-LEARN-02's list half: every module the calling teacher wrote, in every status, because a draft
+ * or an archived module is its author's work while `RD-LEARN-01` shows students published ones only.
+ * A colleague's published module is readable one at a time (`getModuleForTeacher`) but never listed
+ * here: this surface is "my modules", the page `USER-FLOW.md` UF-09 opens on.
+ *
+ * The two counts are two reads and one pass in memory; a teacher writes a handful of modules, and
+ * the section and objective tables are this module's own (`MODULE-MAP.md` §4 rule 1). The rows come
+ * out in authored order; the entry point groups them by subject, whose code is `modules/admin`'s
+ * data and therefore not joined here.
+ */
+export async function listModulesForTeacher(
+  headers: Headers,
+): Promise<{ readonly items: readonly TeacherModuleSummary[] }> {
+  const actor = await requireRole(headers, 'teacher');
+  const rows = await db
+    .select({
+      module_id: learningModules.id,
+      subject_id: learningModules.subject_id,
+      title: learningModules.title,
+      summary: learningModules.summary,
+      status: learningModules.status,
+      order_index: learningModules.order_index,
+      published_at: learningModules.published_at,
+    })
+    .from(learningModules)
+    .where(ownedModuleWhere(actor.userId))
+    .orderBy(asc(learningModules.order_index), asc(learningModules.title));
+  if (rows.length === 0) return { items: [] };
+
+  const moduleIds = rows.map((row) => row.module_id);
+  const [objectiveRows, sectionRows] = await Promise.all([
+    db
+      .select({ module_id: moduleObjectives.module_id })
+      .from(moduleObjectives)
+      .where(inArray(moduleObjectives.module_id, moduleIds)),
+    db
+      .select({ module_id: moduleSections.module_id })
+      .from(moduleSections)
+      .where(inArray(moduleSections.module_id, moduleIds)),
+  ]);
+  const countByModule = (items: readonly { readonly module_id: string }[]) => {
+    const counts = new Map<string, number>();
+    for (const item of items) counts.set(item.module_id, (counts.get(item.module_id) ?? 0) + 1);
+    return counts;
+  };
+  const objectives = countByModule(objectiveRows);
+  const sections = countByModule(sectionRows);
+
+  return {
+    items: rows.map((row) => ({
+      ...row,
+      objective_count: objectives.get(row.module_id) ?? 0,
+      section_count: sections.get(row.module_id) ?? 0,
+    })),
+  };
+}
+
+/** One objective of the editor: the student shape plus the level the author chose. */
+export interface TeacherModuleObjective {
+  readonly objective_id: string;
+  readonly code: string;
+  readonly statement: string;
+  readonly cognitive_level: CognitiveLevel;
+  readonly order_index: number;
+}
+
+/** One section of the editor, body included, because editing needs the source. */
+export interface TeacherModuleSection {
+  readonly section_id: string;
+  readonly order_index: number;
+  readonly heading: string;
+  readonly content_markdown: string;
+  readonly content_type: SectionContentType;
+}
+
+/** RD-LEARN-02's detail half: the module the editor shows, with everything it has to render. */
+export interface TeacherModule {
+  readonly module_id: string;
+  readonly subject_id: string;
+  readonly cp_mapping_id: string | null;
+  readonly title: string;
+  readonly summary: string | null;
+  readonly order_index: number;
+  readonly status: ModuleStatus;
+  readonly published_at: Date | null;
+  /** False when a subject teacher reads a published module they did not write. */
+  readonly is_author: boolean;
+  readonly objectives: readonly TeacherModuleObjective[];
+  readonly sections: readonly TeacherModuleSection[];
+}
+
+/**
+ * RD-LEARN-02's detail half: one module of the authoring surface.
+ *
+ * `API-SPEC.md` §11 scopes the read to the "module author or subject teacher", with drafts visible
+ * only to their author. The author branch is the predicate every operation uses (`author_id =
+ * $actor`); the second branch is a published module of a subject the caller teaches, taken from
+ * `classes.taughtSubjectIds`. Both refusals — a foreign draft, a published module of a subject the
+ * caller does not teach, and an identifier that never named a module — leave through the same
+ * `NOT_FOUND`, so the editor cannot enumerate other authors' drafts.
+ *
+ * The read is wider than the write: only the author reaches OP-LEARN-01..07, which re-check
+ * ownership on their own (`AUTH-RBAC.md` §5). A reader therefore sees `is_author: false` and the
+ * page renders the preview, never the forms (F-149 records that the §11 wording is the only place
+ * the "subject teacher" branch is written down).
+ */
+export async function getModuleForTeacher(
+  headers: Headers,
+  moduleId: string,
+): Promise<TeacherModule> {
+  const actor = await requireRole(headers, 'teacher');
+  if (!isUuid(moduleId)) throw new AppError('NOT_FOUND');
+  const [row] = await db
+    .select({
+      module_id: learningModules.id,
+      subject_id: learningModules.subject_id,
+      cp_mapping_id: learningModules.cp_mapping_id,
+      title: learningModules.title,
+      summary: learningModules.summary,
+      order_index: learningModules.order_index,
+      status: learningModules.status,
+      published_at: learningModules.published_at,
+      author_id: learningModules.author_id,
+    })
+    .from(learningModules)
+    .where(eq(learningModules.id, moduleId))
+    .limit(1);
+  if (!row) throw new AppError('NOT_FOUND');
+
+  const isAuthor = row.author_id === actor.userId;
+  if (!isAuthor) {
+    if (row.status !== 'published') throw new AppError('NOT_FOUND');
+    const subjects = await taughtSubjectIds(actor.userId);
+    if (!subjects.includes(row.subject_id)) throw new AppError('NOT_FOUND');
+  }
+
+  const [objectives, sections] = await Promise.all([
+    db
+      .select({
+        objective_id: moduleObjectives.id,
+        code: moduleObjectives.code,
+        statement: moduleObjectives.statement,
+        cognitive_level: moduleObjectives.cognitive_level,
+        order_index: moduleObjectives.order_index,
+      })
+      .from(moduleObjectives)
+      .where(eq(moduleObjectives.module_id, row.module_id))
+      .orderBy(asc(moduleObjectives.order_index)),
+    db
+      .select({
+        section_id: moduleSections.id,
+        order_index: moduleSections.order_index,
+        heading: moduleSections.heading,
+        content_markdown: moduleSections.content_markdown,
+        content_type: moduleSections.content_type,
+      })
+      .from(moduleSections)
+      .where(eq(moduleSections.module_id, row.module_id))
+      .orderBy(asc(moduleSections.order_index)),
+  ]);
+
+  return {
+    module_id: row.module_id,
+    subject_id: row.subject_id,
+    cp_mapping_id: row.cp_mapping_id,
+    title: row.title,
+    summary: row.summary,
+    order_index: row.order_index,
+    status: row.status,
+    published_at: row.published_at,
+    is_author: isAuthor,
+    objectives,
+    sections,
   };
 }

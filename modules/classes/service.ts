@@ -634,6 +634,22 @@ export async function enrolledSubjectIds(studentId: string): Promise<readonly st
   return rows.map((row) => row.subject_id);
 }
 
+/**
+ * RD-LEARN-02's second half: `API-SPEC.md` §11 lets a subject teacher read a published module of a
+ * subject they teach, so `modules/learning` asks this module which subjects those are instead of
+ * writing the join over `classes` itself (`MODULE-MAP.md` §4 rule 1).
+ *
+ * The set is the subjects of the caller's live classes: an archived class teaches nothing, and the
+ * result is deduplicated because one teacher may run two classes of the same subject.
+ */
+export async function taughtSubjectIds(teacherId: string): Promise<readonly string[]> {
+  const rows = await db
+    .selectDistinct({ subject_id: classes.subject_id })
+    .from(classes)
+    .where(and(eq(classes.teacher_id, teacherId), isNull(classes.archived_at)));
+  return rows.map((row) => row.subject_id);
+}
+
 /** One row of RD-CLASS-02: the class the calling student is enrolled in, with its teacher. */
 export interface OwnEnrollment {
   readonly class_id: string;

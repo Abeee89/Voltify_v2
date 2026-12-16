@@ -30,6 +30,7 @@ export {
   listClassesForTeacher,
   listRoster,
   mintClassCode,
+  taughtSubjectIds,
   type AddStudentResult,
   type ClassSummary,
   type CreateClassResult,

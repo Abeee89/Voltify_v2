@@ -41,6 +41,17 @@ export {
   type StudentSection,
 } from './service';
 
+// --- Teacher read surface (RD-LEARN-02) ------------------------------------
+
+export {
+  getModuleForTeacher,
+  listModulesForTeacher,
+  type TeacherModule,
+  type TeacherModuleObjective,
+  type TeacherModuleSection,
+  type TeacherModuleSummary,
+} from './service';
+
 // --- Transport schemas and the markdown storage policy ----------------------
 
 export {
@@ -57,6 +68,8 @@ export {
   OBJECTIVE_CODE_MAX_LENGTH,
   OBJECTIVE_CODE_PATTERN,
   OBJECTIVE_STATEMENT_MAX_LENGTH,
+  publicationGaps,
+  PUBLICATION_GAP_MESSAGES,
   publishModuleSchema,
   reorderSectionsSchema,
   sanitizeSectionBody,
@@ -72,6 +85,7 @@ export {
   sectionOrderProblem,
   type ArchiveModule,
   type DeleteSection,
+  type PublicationGap,
   type PublishModule,
   type ReorderSections,
   type SaveModuleInput,

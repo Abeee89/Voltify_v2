@@ -22,9 +22,17 @@ export {
   type UpsertCpMappingResult,
 } from './service';
 
-// --- Read surface (RD-ADMIN-01's curriculum page) ---------------------------
+// --- Read surfaces (RD-ADMIN-01's curriculum page, RD-LEARN-02's pickers) ----
 
-export { listCpMappings, type CpMappingEntry, type CpMappingSubject } from './service';
+export {
+  listCpMappings,
+  listCpOptions,
+  listSubjectOptions,
+  type CpMappingEntry,
+  type CpMappingSubject,
+  type CpOption,
+  type SubjectOption,
+} from './service';
 
 // --- Transport schemas ------------------------------------------------------
 

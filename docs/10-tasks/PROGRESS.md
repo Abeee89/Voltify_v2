@@ -13,7 +13,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | :--- | :--- | :--- | :--- |
 | M00 | IN PROGRESS — C00-01..C00-03 implemented 2026-12-14 | milestone closure: prompt 14 → G11 | G10 (M00) record still OPEN in §2 |
 | M01 | IN PROGRESS — C01-01..C01-05 implemented 2026-12-14 (C01-04 on 2026-12-15, C01-05 on 2026-12-16); every chapter of `CHAPTER-MAP.md` is built | milestone closure: the M01 test and completion reports, then G2 | CI skips the identity, class and admin integration rows because the pipeline carries no database secret (KI-1); `AC-08` waits on the human |
-| M02 | IN PROGRESS — C02-01 and C02-02 implemented 2026-12-16 (2 of 5 chapters) | chapter C02-03 (master data: academic years, subjects, class master) | `DATABASE_URL` absent, so `0003_noisy_blue_blade` is generated but unapplied, the M02 integration rows are skipped and no page could be rendered (KI-2) |
+| M02 | IN PROGRESS — C02-01, C02-02 and C02-03 implemented 2026-12-16 (3 of 5 chapters) | chapter C02-04 (student reading view, multimedia, completion once) | `DATABASE_URL` absent, so `0003_noisy_blue_blade` is generated but unapplied, the M02 integration rows and E-201 are skipped and no page could be rendered (KI-2) |
 | M03 | DONE (engine chapters) — UI chapters deferred | engine + harness chapters accepted at G4 (signoff 2026-12-07); C03-03..C03-05 move with the M00 scaffold | M00 C00-01 scaffold for the UI chapters |
 | M04 | NOT STARTED | prompt 9 plan after G9 | G9; `BLK-003` for production provider |
 | M05 | NOT STARTED | prompt 9 plan after G9 | G9 |
@@ -244,6 +244,38 @@ as the publication gate (F-146), the `is_active` flag `listCpMappings` does not 
 the CMP-05 listbox variant the inventory row names but this chapter did not build (F-148). Report:
 `docs/13-reports/C02-02-CP-MAPPING-REPORT.md`.
 
+**C02-03 (module authoring UI)** — the C02-03 build prompt, also issued 2026-12-16, carried the same
+unfilled implementation-scope placeholder, so the chapter was taken from the plan set again
+(`CHAPTER-MAP.md` §1 row C02-03, its §2 boundary row and `TASK-BREAKDOWN.md` row T02-003). It builds
+the teacher's authoring surface of `RD-LEARN-02` over the frozen OP-LEARN-01..07 of C02-01:
+`/guru/modul` lists the caller's own modules in every status, grouped under the subject labels a new
+`modules/admin.listSubjectOptions` serves, with the `?baru=1` create form; `/guru/modul/[id]` holds
+the metadata (a read-only summary or CMP-79 `ModuleMetaForm`), CMP-36 `ObjectiveList` with CMP-81
+`ModuleObjectiveEditor`, CMP-82 `ModuleSectionList` with CMP-80 `ModuleSectionEditor` and its live
+CMP-37 preview, CMP-83 `PublishPanel` with its checklist, and the `?pratinjau=1` reading preview; a
+foreign or absent identifier renders an inline `MissingModule` card instead of a bare 404. The eight
+actions of `app/(teacher)/guru/modul/actions.ts` wrap `runAction('OP-LEARN-0x')` and revalidate the
+module path after the result, and `app/(teacher)/layout.tsx` is the shell both teacher pages now
+share (the home page was slimmed to its landing text). `modules/learning` gained `RD-LEARN-02`'s read
+surface — `listModulesForTeacher` over `author_id = actor` in every status, and
+`getModuleForTeacher`, which adds the published-module-of-a-taught-subject branch of `API-SPEC.md`
+§11 through the new `classes.taughtSubjectIds` while every write stays author-only, and answers a
+foreign draft, a foreign subject and an identifier that never named a module with one `NOT_FOUND`
+body (F-149). The `OP-LEARN-06` completeness rule moved into the pure `publicationGaps` of
+`modules/learning/schema.ts`, so `publishModule`, the panel's checklist and U-203 cannot drift apart.
+Evidence: typecheck clean, lint exit 0 with 0 problems, 34 files / 254 unit tests green (238 before
+the chapter, with U-206's 10 renderer cases and U-203's 6 gate cases added) and
+`npm run test:integration` 2 files / 4 tests green with 6 files / 43 skipped — I-207's 13 scenarios
+are written, self-skipping and named, because this environment has no `DATABASE_URL` (KI-2); E-201
+is written in `tests/e2e/authoring.spec.ts` and `NOT RUN` for the same reason, and its
+student-visibility half is `BLOCKED (student reading surface is C02-04)`. `npm run db:generate`
+reports no schema change, so the chapter adds no migration, and `npm run build` compiles with
+placeholder environment values, where `/guru/modul` and `/guru/modul/[id]` build as dynamic routes.
+Findings: the §11-only "subject teacher" branch (F-149), the frozen set's missing objective delete
+(F-150), the declared Markdown subset that stands in for a renderer dependency (F-151), keyboard-only
+reordering against UF-09's drag handle (F-152) and the C02-02 report's C02-03 mislabel (F-153).
+Report: `docs/13-reports/C02-03-MODULE-AUTHORING-REPORT.md`.
+
 ## 4. Next Actions
 
 1. Close M01: write the milestone test and completion reports from the green evidence of
@@ -261,9 +293,12 @@ the CMP-05 listbox variant the inventory row names but this chapter did not buil
 5. M03 follow-up, now unblocked by C00-01: implement C03-03..C03-05 (page shell, scene components,
    controls, formula panel, modes, hazard overlay, version chip), re-open the deferred tasks, then run
    the e2e and frame-trace obligations.
-6. Apply `0003_noisy_blue_blade` to a disposable Neon branch and run the M02 integration rows
-   (KI-2), including I-206 and the rendered `/admin/kurikulum` page, then continue M02 with C02-03
-   (`/admin/data-master`: academic years, subjects and class master data).
+6. Apply `0003_noisy_blue_blade` to a disposable Neon branch and run the M02 integration and end-to-end
+   rows (KI-2), including I-206, I-207, the rendered `/admin/kurikulum` and both authoring pages,
+   then continue M02 with C02-04 (the student reading view, multimedia, rail navigation and
+   completion once). C02-02's report §7 items 2 and C02-03's report §7 item 5 read C02-03 and the
+   master data differently from `CHAPTER-MAP.md` §1, which is F-153; no master-data chapter exists in
+   M02, and `subjects.is_active` is now served by `listSubjectOptions` for the surface that wants it.
 
 ---
 
