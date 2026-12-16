@@ -6,7 +6,7 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C02-02] - [CP mapping (`admin`)].
+Implement [C02-03] - [Module authoring UI (teacher)].
 
 
 
