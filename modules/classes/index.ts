@@ -24,6 +24,7 @@ export {
 // --- Read surface (RD-CLASS-01) and the enrollment predicate (RD-CLASS-02) --
 
 export {
+  enrolledSubjectIds,
   getClassForTeacher,
   isEnrolled,
   listClassesForTeacher,

@@ -609,6 +609,31 @@ export async function isEnrolled(studentId: string, classId: string): Promise<bo
   return Boolean(row);
 }
 
+/**
+ * The subject identifiers of a student's live enrollments — the fact the `learning` module needs to
+ * decide whether a published module of a subject is reachable. `MODULE-MAP.md` §4 rule 1 asks the
+ * caller to read another module's data through its exported function, so the join over `classes`
+ * and `class_enrollments` stays here instead of being written again in `modules/learning`.
+ *
+ * Archived classes are excluded, exactly as in `listOwnEnrollments`, because a student reads the
+ * content of classes that are still taught; the result is deduplicated, because two classes of one
+ * subject teach the same modules.
+ */
+export async function enrolledSubjectIds(studentId: string): Promise<readonly string[]> {
+  const rows = await db
+    .selectDistinct({ subject_id: classes.subject_id })
+    .from(classEnrollments)
+    .innerJoin(classes, eq(classes.id, classEnrollments.class_id))
+    .where(
+      and(
+        eq(classEnrollments.student_id, studentId),
+        isNull(classEnrollments.removed_at),
+        isNull(classes.archived_at),
+      ),
+    );
+  return rows.map((row) => row.subject_id);
+}
+
 /** One row of RD-CLASS-02: the class the calling student is enrolled in, with its teacher. */
 export interface OwnEnrollment {
   readonly class_id: string;

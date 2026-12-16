@@ -13,7 +13,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | :--- | :--- | :--- | :--- |
 | M00 | IN PROGRESS — C00-01..C00-03 implemented 2026-12-14 | milestone closure: prompt 14 → G11 | G10 (M00) record still OPEN in §2 |
 | M01 | IN PROGRESS — C01-01..C01-05 implemented 2026-12-14 (C01-04 on 2026-12-15, C01-05 on 2026-12-16); every chapter of `CHAPTER-MAP.md` is built | milestone closure: the M01 test and completion reports, then G2 | CI skips the identity, class and admin integration rows because the pipeline carries no database secret (KI-1); `AC-08` waits on the human |
-| M02 | NOT STARTED | prompt 9 plan after G9 | G9 |
+| M02 | IN PROGRESS — C02-01 implemented 2026-12-16 (1 of 5 chapters) | chapter C02-02 (CP mapping service and `/admin/kurikulum`) | `DATABASE_URL` absent, so `0003_noisy_blue_blade` is generated but unapplied and the M02 integration rows are skipped (KI-2) |
 | M03 | DONE (engine chapters) — UI chapters deferred | engine + harness chapters accepted at G4 (signoff 2026-12-07); C03-03..C03-05 move with the M00 scaffold | M00 C00-01 scaffold for the UI chapters |
 | M04 | NOT STARTED | prompt 9 plan after G9 | G9; `BLK-003` for production provider |
 | M05 | NOT STARTED | prompt 9 plan after G9 | G9 |
@@ -37,6 +37,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | G10 (M00) | OPEN — raised 2026-12-06, awaiting human decision | `docs/10-tasks/milestones/M00/` (prompt 9) |
 | G10 (M03) | CLOSED — signed off 2026-12-07 | engine + harness chapters accepted at the human G4 decision; UI chapters C03-03..C03-05 deferred to the M00 scaffold (see §3) |
 | G10 (M01) | CLOSED — plan set `Status: APPROVED` 2026-12-06; the human issued the C01-01 and C01-02 build prompts 2026-12-14 | `docs/10-tasks/milestones/M01/` (prompt 9) |
+| G10 (M02) | CLOSED — plan set `Status: APPROVED` 2026-12-07; the human issued the C02-01 build prompt 2026-12-16 | `docs/10-tasks/milestones/M02/` (prompt 9) |
 | G11 | NOT YET RAISED | `docs/13-reports/` closure reports (prompt 14) |
 
 ## 3. Current Position
@@ -186,6 +187,34 @@ against a branch that also carried the demo tier; `npx playwright test` passed 1
 row without a reseed between the runs (E-101..E-104). Report:
 `docs/13-reports/C01-05-ADMIN-SCREENS-SEEDS-REPORT.md`.
 
+**M02 (Learning and Curriculum)** — the human issued the C02-01 build prompt on 2026-12-16 with an
+unfilled implementation-scope placeholder, so the chapter was taken from the approved plan set
+(`CHAPTER-MAP.md` §1 row C02-01, `TASK-BREAKDOWN.md` row T02-001). Chapter C02-01 built the M02 schema
+and the learning service: `platform/db/schema/index.ts` gained the four enums of
+`DATABASE-DESIGN.md` §7 (`validation_status`, `module_status`, `section_content_type`,
+`cognitive_level`) and the five tables `cp_mappings`, `learning_modules`, `module_objectives`,
+`module_sections` and `module_simulation_links` with the unique keys, checks and delete rules of
+`DATABASE-CONSTRAINTS.md` §3–§5; migration `0003_noisy_blue_blade` (4 types, 5 tables, 8 FKs, 9
+indexes, additive only) was generated from that diff. `modules/learning/{schema,service,index}.ts`
+carries the OP-LEARN-01..07 payloads, a dependency-free markdown policy (`sanitizeSectionBody`
+removes tags and comments and the schema refuses `javascript:`/`vbscript:`/`data:` destinations), the
+set-equality guard `sectionOrderProblem`, the seven operations with one ownership predicate
+(`saveModuleMeta`, `saveSection`, `reorderSections` as a two-phase permutation in one transaction,
+`saveObjective`, `deleteSection`, `publishModule` under `SELECT … FOR UPDATE` with the completeness
+gate, `archiveModule`), the `saveModule` facade and the RD-LEARN-01 read half
+(`listModulesForStudent`, `getModuleForStudent`, `getModuleSequence`); `modules/classes` gained
+`enrolledSubjectIds` so the enrollment join stays with its owner (`MODULE-MAP.md` §4 rule 1).
+Evidence: typecheck clean, lint 0 problems, 31 files / 223 unit tests green (U-201 21 cases, U-202 7
+cases) and `npm run test:integration` 2 files / 4 tests green with 4 files / 22 skipped because this
+environment has no `DATABASE_URL`; `npx drizzle-kit check` reports "Everything's fine". Findings: the
+`simulations` FK C03-05 must add (F-138), two indexes that duplicate unique keys and are not created
+(F-139), the absent `chunk_count` (F-140), the missing rate-limit counter (F-141), the missing audit
+table (F-142), the `saveModule` facade over the five frozen operations (F-143), render-time
+sanitisation owed by C02-04 (F-144) and the absent module topic tag (F-145). The migration is
+**generated but unapplied** (KI-2): no credentials reach a database from this environment, so
+T02-001's "applies to a disposable branch" line and the M02 integration rows stay `NOT RUN`. Report:
+`docs/13-reports/C02-01-LEARNING-SERVICE-REPORT.md`.
+
 ## 4. Next Actions
 
 1. Close M01: write the milestone test and completion reports from the green evidence of
@@ -203,6 +232,8 @@ row without a reseed between the runs (E-101..E-104). Report:
 5. M03 follow-up, now unblocked by C00-01: implement C03-03..C03-05 (page shell, scene components,
    controls, formula panel, modes, hazard overlay, version chip), re-open the deferred tasks, then run
    the e2e and frame-trace obligations.
+6. Apply `0003_noisy_blue_blade` to a disposable Neon branch and run the M02 integration rows
+   (KI-2), then continue M02 with C02-02 (`upsertCpMapping` and `/admin/kurikulum`).
 
 ---
 

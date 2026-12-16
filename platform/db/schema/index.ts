@@ -1,6 +1,7 @@
 /*
- * M01 schema — identity, roles and classes (`docs/03-data/DATABASE-DESIGN.md` sections 2–4, 7;
- * `DATABASE-CONSTRAINTS.md` sections 2–5; `DATA-DICTIONARY.md` sections 2–4).
+ * Platform schema — M01 identity, roles and classes, M02 learning and CP mapping
+ * (`docs/03-data/DATABASE-DESIGN.md` sections 2–4, 7; `DATABASE-CONSTRAINTS.md` sections 2–5;
+ * `DATA-DICTIONARY.md` sections 2–5).
  *
  * Mapping decisions:
  * - `users.username_nisn` and `users.email` are `citext` — case-insensitive text
@@ -18,12 +19,14 @@
  * every unique index lives inside the table's third-argument callback; nothing may reference a
  * table column at module top level.
  *
- * Tables owned by later milestones are deliberately absent: `cp_mappings`, `simulations`,
- * `learning_modules` and every assessment/AI table arrive with their owning milestone. The
- * first migration is generated from this file by `npm run db:generate`.
+ * Tables owned by later milestones are deliberately absent: `simulations` and every
+ * assessment/AI table arrive with their owning milestone. `module_simulation_links` is created
+ * here without its `simulations` foreign key for that reason; the constraint of
+ * `DATABASE-CONSTRAINTS.md` section 3 arrives with `simulations` in M03 chapter C03-05 (F-138).
+ * Migrations are generated from this file by `npm run db:generate`.
  */
 
-import { sql } from 'drizzle-orm';
+import { desc, sql } from 'drizzle-orm';
 import {
   bigserial,
   boolean,
@@ -32,6 +35,7 @@ import {
   date,
   foreignKey,
   index,
+  integer,
   pgEnum,
   pgTable,
   text,
@@ -337,5 +341,179 @@ export const classEnrollments = pgTable(
       foreignColumns: [users.id],
       name: 'class_enrollments_student_id_fkey',
     }).onDelete('restrict'),
+  ],
+);
+
+// --- M02 enums (DATABASE-CONSTRAINTS.md section 2) --------------------------
+
+/** `validation_status` — one-way, `provisional` to `validated`. */
+export const validationStatus = pgEnum('validation_status', ['provisional', 'validated']);
+
+/** `module_status` — `draft` to `published` to `archived`; republication returns to `published`. */
+export const moduleStatus = pgEnum('module_status', ['draft', 'published', 'archived']);
+
+/** `section_content_type` — drives rendering, free among values while drafting. */
+export const sectionContentType = pgEnum('section_content_type', [
+  'text',
+  'formula',
+  'example',
+  'procedure',
+  'diagram',
+]);
+
+/** `cognitive_level` — diagnostic weight for analytics, never a gate. */
+export const cognitiveLevel = pgEnum('cognitive_level', ['c1', 'c2', 'c3', 'c4']);
+
+// --- cp_mappings (DATA-DICTIONARY.md section 3) -----------------------------
+
+export const cpMappings = pgTable(
+  'cp_mappings',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    subject_id: uuid('subject_id').notNull(),
+    cp_code: text('cp_code').notNull(),
+    element: text('element').notNull(),
+    statement: text('statement').notNull(),
+    validation_status: validationStatus('validation_status').notNull().default('provisional'),
+  },
+  (table) => [
+    uniqueIndex('cp_mappings_subject_code_key').on(table.subject_id, table.cp_code),
+    index('cp_mappings_subject_idx').on(table.subject_id, table.validation_status),
+    foreignKey({
+      columns: [table.subject_id],
+      foreignColumns: [subjects.id],
+      name: 'cp_mappings_subject_id_fkey',
+    }).onDelete('restrict'),
+  ],
+);
+
+// --- learning_modules (DATA-DICTIONARY.md section 5) ------------------------
+
+export const learningModules = pgTable(
+  'learning_modules',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    subject_id: uuid('subject_id').notNull(),
+    cp_mapping_id: uuid('cp_mapping_id'),
+    title: text('title').notNull(),
+    summary: text('summary'),
+    order_index: integer('order_index').notNull(),
+    status: moduleStatus('status').notNull().default('draft'),
+    published_at: timestamp('published_at', { withTimezone: true }),
+    author_id: uuid('author_id').notNull(),
+  },
+  (table) => [
+    uniqueIndex('learning_modules_subject_order_key').on(table.subject_id, table.order_index),
+    /*
+     * `INDEXING-STRATEGY.md` section 4 also lists `learning_modules_subject_order_idx` on
+     * `(subject_id, order_index)` — the column list of the unique key above. One btree index
+     * answers both queries, so the duplicate is not created (F-139).
+     */
+    index('learning_modules_status_idx').on(table.status, desc(table.published_at)),
+    check('learning_modules_positive_order', sql`${table.order_index} > 0`),
+    check(
+      'learning_modules_published_carries_date',
+      sql`${table.status} <> 'published' OR ${table.published_at} IS NOT NULL`,
+    ),
+    foreignKey({
+      columns: [table.subject_id],
+      foreignColumns: [subjects.id],
+      name: 'learning_modules_subject_id_fkey',
+    }).onDelete('restrict'),
+    foreignKey({
+      columns: [table.cp_mapping_id],
+      foreignColumns: [cpMappings.id],
+      name: 'learning_modules_cp_mapping_id_fkey',
+    }).onDelete('set null'),
+    foreignKey({
+      columns: [table.author_id],
+      foreignColumns: [users.id],
+      name: 'learning_modules_author_id_fkey',
+    }).onDelete('restrict'),
+  ],
+);
+
+// --- module_objectives (DATA-DICTIONARY.md section 5) -----------------------
+
+export const moduleObjectives = pgTable(
+  'module_objectives',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    module_id: uuid('module_id').notNull(),
+    code: text('code').notNull(),
+    statement: text('statement').notNull(),
+    cognitive_level: cognitiveLevel('cognitive_level').notNull(),
+    order_index: integer('order_index').notNull(),
+  },
+  (table) => [
+    uniqueIndex('module_objectives_code_key').on(table.module_id, table.code),
+    index('module_objectives_module_idx').on(table.module_id, table.order_index),
+    check('module_objectives_positive_order', sql`${table.order_index} > 0`),
+    foreignKey({
+      columns: [table.module_id],
+      foreignColumns: [learningModules.id],
+      name: 'module_objectives_module_id_fkey',
+    }).onDelete('cascade'),
+  ],
+);
+
+// --- module_sections (DATA-DICTIONARY.md section 5) -------------------------
+
+export const moduleSections = pgTable(
+  'module_sections',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    module_id: uuid('module_id').notNull(),
+    order_index: integer('order_index').notNull(),
+    heading: text('heading').notNull(),
+    content_markdown: text('content_markdown').notNull(),
+    content_type: sectionContentType('content_type').notNull().default('text'),
+  },
+  (table) => [
+    uniqueIndex('module_sections_order_key').on(table.module_id, table.order_index),
+    /*
+     * `module_sections_module_idx` of `INDEXING-STRATEGY.md` section 5 has the column list of the
+     * unique key above; the unique index already serves section render (F-139).
+     */
+    check('module_sections_positive_order', sql`${table.order_index} > 0`),
+    check('module_sections_non_empty_body', sql`length(${table.content_markdown}) > 0`),
+    foreignKey({
+      columns: [table.module_id],
+      foreignColumns: [learningModules.id],
+      name: 'module_sections_module_id_fkey',
+    }).onDelete('cascade'),
+  ],
+);
+
+// --- module_simulation_links (DATA-DICTIONARY.md section 5) -----------------
+
+export const moduleSimulationLinks = pgTable(
+  'module_simulation_links',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    module_id: uuid('module_id').notNull(),
+    simulation_id: uuid('simulation_id').notNull(),
+    objective_id: uuid('objective_id'),
+    order_index: integer('order_index').notNull(),
+  },
+  (table) => [
+    uniqueIndex('module_simulation_links_key').on(table.module_id, table.simulation_id),
+    index('module_simulation_links_module_idx').on(table.module_id, table.order_index),
+    foreignKey({
+      columns: [table.module_id],
+      foreignColumns: [learningModules.id],
+      name: 'module_simulation_links_module_id_fkey',
+    }).onDelete('cascade'),
+    /*
+     * `DATABASE-CONSTRAINTS.md` section 3 asks for `simulation_id` with a `restrict` foreign key
+     * to `simulations`. That catalog belongs to the `simulation` module and arrives with M03
+     * chapter C03-05, so its migration adds `module_simulation_links_simulation_id_fkey` (F-138).
+     * M02 writes no row of this table, so the window holds no reachable orphan.
+     */
+    foreignKey({
+      columns: [table.objective_id],
+      foreignColumns: [moduleObjectives.id],
+      name: 'module_simulation_links_objective_id_fkey',
+    }).onDelete('set null'),
   ],
 );

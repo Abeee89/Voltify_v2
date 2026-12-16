@@ -1,0 +1,822 @@
+import 'server-only';
+import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
+import { db } from '@/platform/db/client';
+import { learningModules, moduleObjectives, moduleSections } from '@/platform/db/schema';
+import { AppError, isAppError } from '@/platform/errors/app-error';
+import { enrolledSubjectIds } from '@/modules/classes';
+import { requireRole, type Actor } from '@/modules/identity';
+import {
+  archiveModuleSchema,
+  COGNITIVE_LEVELS,
+  deleteSectionSchema,
+  learningFields,
+  publishModuleSchema,
+  reorderSectionsSchema,
+  saveModuleMetaSchema,
+  saveModuleSchema,
+  saveObjectiveSchema,
+  saveSectionSchema,
+  SECTION_CONTENT_TYPES,
+  sectionOrderProblem,
+} from './schema';
+
+/*
+ * Learning modules (`FR-LEARN-001`..`FR-LEARN-007`, `API-SPEC.md` section 5, T02-001).
+ *
+ * The rules this file implements, in the order the contract states them:
+ * - the guard runs first, so a student on an authoring operation is `FORBIDDEN` whatever the
+ *   payload, and OP-LEARN-07 adds `admin` to the teacher it already allows (`API-SPEC.md` §5);
+ * - ownership is one named predicate, `ownedModuleWhere`: `learning_modules.author_id = $actor`
+ *   (`AUTH-RBAC.md` §5, ADR-0008). A foreign module and a module that never existed leave through
+ *   the same `NOT_FOUND` with byte-identical bodies;
+ * - a published module is frozen: OP-LEARN-05 refuses a section delete on it, and the two other
+ *   authoring operations read the same status, so the content a student is reading cannot change
+ *   under them. A draft and an archived module stay editable, because republication is
+ *   `archived` → `published` with a new content revision (`DATABASE-CONSTRAINTS.md` §2);
+ * - ordering is enforced by the database, never by a read that a second writer can invalidate:
+ *   `learning_modules_subject_order_key` and `module_sections_order_key` answer `CONFLICT`, and
+ *   OP-LEARN-03 applies a permutation in one transaction (§3 of this file explains the two-phase
+ *   write that a plain unique index requires);
+ * - a state transition and everything it implies commit together (`API-SPEC.md` §2, no partial
+ *   success).
+ *
+ * Obligations of the frozen contract that M02 has no table for are recorded as findings instead of
+ * being faked:
+ * - OP-LEARN-06 answers `published_at` and `chunk_count`, and OP-LEARN-07 deletes chunks in the
+ *   same transaction; both need `material_chunks`, which chapter C02-05 brings (F-140);
+ * - the per-hour limits of §12 (60, 120 and 5) need a persisted counter the M02 schema does not
+ *   have (F-141, the same gap as F-124);
+ * - the audit row OP-LEARN-05 and OP-LEARN-07 owe needs `audit_logs`, which no milestone has
+ *   created yet (F-142, the same gap as F-126).
+ */
+
+/** The sentence an authoring call answers when the module is already published. */
+const PUBLISHED_MODULE_MESSAGE =
+  'Modul yang sudah terbit tidak dapat diubah. Arsipkan modul terlebih dahulu.';
+/** The sentence OP-LEARN-01 answers when the position in the subject is taken. */
+const DUPLICATE_MODULE_ORDER_MESSAGE = 'Urutan modul sudah dipakai pada mata pelajaran ini.';
+/** The sentence OP-LEARN-02 answers when the position in the module is taken. */
+const DUPLICATE_SECTION_ORDER_MESSAGE = 'Urutan bagian sudah dipakai di modul ini.';
+/** The sentence OP-LEARN-04 answers when the objective code is taken inside the module. */
+const DUPLICATE_OBJECTIVE_CODE_MESSAGE =
+  'Kode tujuan pembelajaran sudah dipakai di modul ini.';
+
+interface PostgresError {
+  readonly code?: string;
+  readonly constraint?: string;
+}
+
+/**
+ * The `code`/`constraint` pair of a driver error, read through the wrappers drizzle and the Neon
+ * driver put around it (`DrizzleQueryError.cause`). `undefined` for anything else, including an
+ * `AppError` a transaction callback threw on purpose. Same reader as `modules/classes/service.ts`.
+ */
+function postgresError(error: unknown): PostgresError | undefined {
+  if (isAppError(error)) return undefined;
+  let current: unknown = error;
+  for (let depth = 0; depth < 5; depth += 1) {
+    if (typeof current !== 'object' || current === null) return undefined;
+    const candidate = current as { code?: unknown; constraint?: unknown; cause?: unknown };
+    if (typeof candidate.code === 'string') {
+      return {
+        code: candidate.code,
+        constraint: typeof candidate.constraint === 'string' ? candidate.constraint : undefined,
+      };
+    }
+    current = candidate.cause;
+  }
+  return undefined;
+}
+
+/** Whether the failure is the unique violation of one named index, never a bare `23505`. */
+function isUniqueViolation(error: unknown, constraint: string): boolean {
+  const failure = postgresError(error);
+  return failure?.code === '23505' && failure.constraint === constraint;
+}
+
+/** Whether the failure is the foreign-key violation of one named constraint. */
+function isForeignKeyViolation(error: unknown, constraint: string): boolean {
+  const failure = postgresError(error);
+  return failure?.code === '23503' && failure.constraint === constraint;
+}
+
+/** An identifier that is not a UUID cannot name a row: the read surface answers not-found. */
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+
+/** `AUTH-RBAC.md` §5, as one predicate: the module belongs to the caller (ADR-0008). */
+function ownedModuleWhere(teacherId: string) {
+  return eq(learningModules.author_id, teacherId);
+}
+
+interface OwnedModule {
+  readonly id: string;
+  readonly status: string;
+  readonly published_at: Date | null;
+}
+
+/**
+ * The module of an authoring operation. A module of another author and a module identifier that
+ * never existed answer the same `NOT_FOUND`. `executor` is the transaction handle when the caller
+ * already holds one, so the ownership read and the write it guards see the same snapshot.
+ */
+async function loadOwnedModule(
+  actor: Actor,
+  moduleId: string,
+  executor: Pick<typeof db, 'select'> = db,
+): Promise<OwnedModule> {
+  if (!isUuid(moduleId)) throw new AppError('NOT_FOUND');
+  const [row] = await executor
+    .select({
+      id: learningModules.id,
+      status: learningModules.status,
+      published_at: learningModules.published_at,
+    })
+    .from(learningModules)
+    .where(and(eq(learningModules.id, moduleId), ownedModuleWhere(actor.userId)))
+    .limit(1);
+  if (!row) throw new AppError('NOT_FOUND');
+  return row;
+}
+
+/** The status gate every authoring operation shares; OP-LEARN-05 states it for a section delete. */
+function assertEditable(owned: OwnedModule): void {
+  if (owned.status === 'published') {
+    throw new AppError('CONFLICT', { fields: { module_id: PUBLISHED_MODULE_MESSAGE } });
+  }
+}
+
+export interface OkResult {
+  readonly ok: true;
+}
+
+export interface ModuleIdResult {
+  readonly module_id: string;
+}
+
+export interface SectionIdResult {
+  readonly section_id: string;
+}
+
+export interface ObjectiveIdResult {
+  readonly objective_id: string;
+}
+
+/** The three ways a `learning_modules` write can fail on a frozen constraint. */
+function translateModuleWrite(error: unknown): never {
+  if (isUniqueViolation(error, 'learning_modules_subject_order_key')) {
+    throw new AppError('CONFLICT', { fields: { order_index: DUPLICATE_MODULE_ORDER_MESSAGE } });
+  }
+  if (isForeignKeyViolation(error, 'learning_modules_subject_id_fkey')) {
+    throw new AppError('VALIDATION_FAILED', {
+      fields: { subject_id: 'Mata pelajaran tidak ditemukan.' },
+    });
+  }
+  if (isForeignKeyViolation(error, 'learning_modules_cp_mapping_id_fkey')) {
+    throw new AppError('VALIDATION_FAILED', {
+      fields: { cp_mapping_id: 'Capaian pembelajaran tidak ditemukan.' },
+    });
+  }
+  throw error;
+}
+
+/**
+ * OP-LEARN-01: the author creates a module of a subject, or edits the metadata of an owned module
+ * that is not published. The position inside the subject is the unique key, so the second writer of
+ * one position answers `CONFLICT` even when both requests pass the ownership read.
+ */
+export async function saveModuleMeta(headers: Headers, input: unknown): Promise<ModuleIdResult> {
+  const actor = await requireRole(headers, 'teacher');
+  const parsed = saveModuleMetaSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new AppError('VALIDATION_FAILED', { fields: learningFields(parsed.error) });
+  }
+  const data = parsed.data;
+  // An empty summary is the absence of a summary, not a paragraph of whitespace.
+  const summary = data.summary !== undefined && data.summary.length > 0 ? data.summary : null;
+
+  if (data.module_id !== undefined) {
+    const owned = await loadOwnedModule(actor, data.module_id);
+    assertEditable(owned);
+    try {
+      await db
+        .update(learningModules)
+        .set({
+          subject_id: data.subject_id,
+          title: data.title,
+          summary,
+          cp_mapping_id: data.cp_mapping_id ?? null,
+          order_index: data.order_index,
+        })
+        .where(eq(learningModules.id, owned.id));
+    } catch (error) {
+      translateModuleWrite(error);
+    }
+    return { module_id: owned.id };
+  }
+
+  try {
+    const [row] = await db
+      .insert(learningModules)
+      .values({
+        subject_id: data.subject_id,
+        title: data.title,
+        summary,
+        cp_mapping_id: data.cp_mapping_id ?? null,
+        order_index: data.order_index,
+        status: 'draft',
+        author_id: actor.userId,
+      })
+      .returning({ id: learningModules.id });
+    return { module_id: row?.id ?? '' };
+  } catch (error) {
+    translateModuleWrite(error);
+  }
+}
+
+/**
+ * OP-LEARN-02: one section of one owned, not published module. The body is sanitised by the schema
+ * before it reaches the column, so the stored Markdown carries no executable markup
+ * (`SECURITY-CHECKLIST.md` SEC-VAL-03) and the database check `module_sections_non_empty_body`
+ * agrees with the schema about an empty body.
+ */
+export async function saveSection(headers: Headers, input: unknown): Promise<SectionIdResult> {
+  const actor = await requireRole(headers, 'teacher');
+  const parsed = saveSectionSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new AppError('VALIDATION_FAILED', { fields: learningFields(parsed.error) });
+  }
+  const data = parsed.data;
+  const owned = await loadOwnedModule(actor, data.module_id);
+  assertEditable(owned);
+
+  if (data.section_id !== undefined) {
+    if (!isUuid(data.section_id)) throw new AppError('NOT_FOUND');
+    const [section] = await db
+      .select({ id: moduleSections.id, module_id: moduleSections.module_id })
+      .from(moduleSections)
+      .where(eq(moduleSections.id, data.section_id))
+      .limit(1);
+    // A section of another module is not the section this call names: same answer as an absent one.
+    if (!section || section.module_id !== owned.id) throw new AppError('NOT_FOUND');
+    try {
+      await db
+        .update(moduleSections)
+        .set({
+          order_index: data.order_index,
+          heading: data.heading,
+          content_markdown: data.content_markdown,
+          content_type: data.content_type,
+        })
+        .where(eq(moduleSections.id, section.id));
+    } catch (error) {
+      translateSectionWrite(error);
+    }
+    return { section_id: section.id };
+  }
+
+  try {
+    const [row] = await db
+      .insert(moduleSections)
+      .values({
+        module_id: owned.id,
+        order_index: data.order_index,
+        heading: data.heading,
+        content_markdown: data.content_markdown,
+        content_type: data.content_type,
+      })
+      .returning({ id: moduleSections.id });
+    return { section_id: row?.id ?? '' };
+  } catch (error) {
+    translateSectionWrite(error);
+  }
+}
+
+/** The one way a `module_sections` write can fail on a frozen constraint. */
+function translateSectionWrite(error: unknown): never {
+  if (isUniqueViolation(error, 'module_sections_order_key')) {
+    throw new AppError('CONFLICT', { fields: { order_index: DUPLICATE_SECTION_ORDER_MESSAGE } });
+  }
+  throw error;
+}
+
+/**
+ * OP-LEARN-03: a permutation of the module's sections, applied in one transaction.
+ *
+ * `module_sections_order_key` is a plain unique index, and PostgreSQL checks it per row, so writing
+ * the final positions directly would collide as soon as two sections swap. The transaction
+ * therefore lifts every row of the module above the highest current position first, then writes the
+ * new positions; the intermediate values stay positive, which `module_sections_positive_order`
+ * requires. A failure at any step rolls the whole permutation back, so the module never holds a
+ * half-applied order.
+ */
+export async function reorderSections(headers: Headers, input: unknown): Promise<OkResult> {
+  const actor = await requireRole(headers, 'teacher');
+  const parsed = reorderSectionsSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new AppError('VALIDATION_FAILED', { fields: learningFields(parsed.error) });
+  }
+  const data = parsed.data;
+
+  return db.transaction(async (tx) => {
+    const owned = await loadOwnedModule(actor, data.module_id, tx);
+    assertEditable(owned);
+    const rows = await tx
+      .select({ id: moduleSections.id, order_index: moduleSections.order_index })
+      .from(moduleSections)
+      .where(eq(moduleSections.module_id, owned.id))
+      .orderBy(asc(moduleSections.order_index));
+    const problem = sectionOrderProblem(
+      data.order,
+      rows.map((row) => row.id),
+    );
+    if (problem) throw new AppError('VALIDATION_FAILED', { fields: { order: problem } });
+    if (rows.length === 0) return { ok: true } as const;
+
+    const lift =
+      rows.reduce((highest, row) => Math.max(highest, row.order_index), 0) + rows.length + 1;
+    await tx
+      .update(moduleSections)
+      .set({ order_index: sql`${moduleSections.order_index} + ${lift}` })
+      .where(eq(moduleSections.module_id, owned.id));
+    for (const [index, sectionId] of data.order.entries()) {
+      await tx
+        .update(moduleSections)
+        .set({ order_index: index + 1 })
+        .where(eq(moduleSections.id, sectionId));
+    }
+    return { ok: true } as const;
+  });
+}
+
+/** OP-LEARN-04: one objective of one owned, not published module. */
+export async function saveObjective(headers: Headers, input: unknown): Promise<ObjectiveIdResult> {
+  const actor = await requireRole(headers, 'teacher');
+  const parsed = saveObjectiveSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new AppError('VALIDATION_FAILED', { fields: learningFields(parsed.error) });
+  }
+  const data = parsed.data;
+  const owned = await loadOwnedModule(actor, data.module_id);
+  assertEditable(owned);
+
+  if (data.objective_id !== undefined) {
+    if (!isUuid(data.objective_id)) throw new AppError('NOT_FOUND');
+    const [objective] = await db
+      .select({ id: moduleObjectives.id, module_id: moduleObjectives.module_id })
+      .from(moduleObjectives)
+      .where(eq(moduleObjectives.id, data.objective_id))
+      .limit(1);
+    if (!objective || objective.module_id !== owned.id) throw new AppError('NOT_FOUND');
+    try {
+      await db
+        .update(moduleObjectives)
+        .set({
+          code: data.code,
+          statement: data.statement,
+          cognitive_level: data.cognitive_level,
+          order_index: data.order_index,
+        })
+        .where(eq(moduleObjectives.id, objective.id));
+    } catch (error) {
+      translateObjectiveWrite(error);
+    }
+    return { objective_id: objective.id };
+  }
+
+  try {
+    const [row] = await db
+      .insert(moduleObjectives)
+      .values({
+        module_id: owned.id,
+        code: data.code,
+        statement: data.statement,
+        cognitive_level: data.cognitive_level,
+        order_index: data.order_index,
+      })
+      .returning({ id: moduleObjectives.id });
+    return { objective_id: row?.id ?? '' };
+  } catch (error) {
+    translateObjectiveWrite(error);
+  }
+}
+
+/** The one way a `module_objectives` write can fail on a frozen constraint. */
+function translateObjectiveWrite(error: unknown): never {
+  if (isUniqueViolation(error, 'module_objectives_code_key')) {
+    throw new AppError('CONFLICT', { fields: { code: DUPLICATE_OBJECTIVE_CODE_MESSAGE } });
+  }
+  throw error;
+}
+
+/**
+ * OP-LEARN-05: removing one section of an owned module that is not published. The contract asks for
+ * an audit row here; `audit_logs` belongs to a later milestone, so the call records the gap instead
+ * of writing a row it cannot write (F-142).
+ */
+export async function deleteSection(headers: Headers, input: unknown): Promise<OkResult> {
+  const actor = await requireRole(headers, 'teacher');
+  const parsed = deleteSectionSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new AppError('VALIDATION_FAILED', { fields: learningFields(parsed.error) });
+  }
+  const { section_id } = parsed.data;
+  if (!isUuid(section_id)) throw new AppError('NOT_FOUND');
+
+  return db.transaction(async (tx) => {
+    const [section] = await tx
+      .select({ id: moduleSections.id, module_id: moduleSections.module_id })
+      .from(moduleSections)
+      .where(eq(moduleSections.id, section_id))
+      .limit(1);
+    // A section of a foreign module is answered exactly like a section that never existed, so the
+    // two-step read never reveals another author's content.
+    const owned = section
+      ? await loadOwnedModule(actor, section.module_id, tx)
+      : undefined;
+    if (!section || !owned) throw new AppError('NOT_FOUND');
+    assertEditable(owned);
+    await tx.delete(moduleSections).where(eq(moduleSections.id, section.id));
+    return { ok: true } as const;
+  });
+}
+
+export interface PublishModuleResult {
+  readonly module_id: string;
+  readonly published_at: Date;
+}
+
+/**
+ * OP-LEARN-06: turning a complete draft, or an archived module, into student-visible content.
+ *
+ * The completeness gate is the one the contract lists — at least one objective, at least one
+ * section, every section with content — and it runs under `FOR UPDATE` on the module row, so a
+ * publication cannot interleave with the section delete of another request for the same module.
+ * `published_at` keeps the date of the first publication (`DATA-DICTIONARY.md` §5).
+ *
+ * The frozen response also carries `chunk_count`, and the failure mode
+ * `AI_UNAVAILABLE`/`published_without_chunks` belongs to the embedding step. `material_chunks` is
+ * owned by `ai-core` and arrives with chapter C02-05, so this call answers `published_at` alone
+ * rather than a count it cannot compute (F-140).
+ */
+export async function publishModule(
+  headers: Headers,
+  input: unknown,
+): Promise<PublishModuleResult> {
+  const actor = await requireRole(headers, 'teacher');
+  const parsed = publishModuleSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new AppError('VALIDATION_FAILED', { fields: learningFields(parsed.error) });
+  }
+  const { module_id } = parsed.data;
+  if (!isUuid(module_id)) throw new AppError('NOT_FOUND');
+
+  return db.transaction(async (tx) => {
+    const [owned] = await tx
+      .select({
+        id: learningModules.id,
+        status: learningModules.status,
+        published_at: learningModules.published_at,
+      })
+      .from(learningModules)
+      .where(and(eq(learningModules.id, module_id), ownedModuleWhere(actor.userId)))
+      .for('update')
+      .limit(1);
+    if (!owned) throw new AppError('NOT_FOUND');
+    // A second press must not fail the author whose first answer was lost: the module is already
+    // visible and nothing is written (the contract is silent; no state changes either way).
+    if (owned.status === 'published' && owned.published_at) {
+      return { module_id: owned.id, published_at: owned.published_at };
+    }
+
+    const [objectives] = await tx
+      .select({ total: count() })
+      .from(moduleObjectives)
+      .where(eq(moduleObjectives.module_id, owned.id));
+    const [sections] = await tx
+      .select({
+        total: count(),
+        blank: sql<number>`count(*) FILTER (WHERE btrim(${moduleSections.content_markdown}) = '')::int`,
+      })
+      .from(moduleSections)
+      .where(eq(moduleSections.module_id, owned.id));
+
+    const fields: Record<string, string> = {};
+    if ((objectives?.total ?? 0) < 1) {
+      fields.objectives = 'Modul harus memiliki minimal satu tujuan pembelajaran.';
+    }
+    if ((sections?.total ?? 0) < 1) {
+      fields.sections = 'Modul harus memiliki minimal satu bagian.';
+    } else if ((sections?.blank ?? 0) > 0) {
+      fields.sections = 'Setiap bagian harus memiliki isi.';
+    }
+    if (Object.keys(fields).length > 0) {
+      throw new AppError('VALIDATION_FAILED', { fields });
+    }
+
+    const publishedAt = owned.published_at ?? new Date();
+    await tx
+      .update(learningModules)
+      .set({ status: 'published', published_at: publishedAt })
+      .where(eq(learningModules.id, owned.id));
+    return { module_id: owned.id, published_at: publishedAt };
+  });
+}
+
+/**
+ * OP-LEARN-07: retiring a published module without deleting its content. A teacher may archive only
+ * an authored module; an administrator may archive any. `published_at` stays, because republication
+ * keeps the first date. The chunk deletion the contract couples to this transition arrives with
+ * `material_chunks` in C02-05, the audit row with `audit_logs` (F-140, F-142).
+ */
+export async function archiveModule(headers: Headers, input: unknown): Promise<OkResult> {
+  const actor = await requireRole(headers, 'teacher', 'admin');
+  const parsed = archiveModuleSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new AppError('VALIDATION_FAILED', { fields: learningFields(parsed.error) });
+  }
+  const { module_id } = parsed.data;
+  if (!isUuid(module_id)) throw new AppError('NOT_FOUND');
+
+  const ownership =
+    actor.role === 'admin'
+      ? eq(learningModules.id, module_id)
+      : and(eq(learningModules.id, module_id), ownedModuleWhere(actor.userId));
+  return db.transaction(async (tx) => {
+    const [owned] = await tx
+      .select({ id: learningModules.id, status: learningModules.status })
+      .from(learningModules)
+      .where(ownership)
+      .for('update')
+      .limit(1);
+    if (!owned) throw new AppError('NOT_FOUND');
+    if (owned.status === 'archived') return { ok: true } as const;
+    if (owned.status !== 'published') {
+      throw new AppError('CONFLICT', {
+        fields: { module_id: 'Modul yang belum terbit tidak dapat diarsipkan.' },
+      });
+    }
+    await tx
+      .update(learningModules)
+      .set({ status: 'archived' })
+      .where(eq(learningModules.id, owned.id));
+    return { ok: true } as const;
+  });
+}
+
+export type SaveModuleResult = ModuleIdResult | SectionIdResult | ObjectiveIdResult | OkResult;
+
+/**
+ * `MODULE-MAP.md` §3 names the authoring surface `saveModule()`; `API-SPEC.md` §5 splits it into five
+ * frozen operations. The facade parses the `kind` discriminator once and hands the payload to the
+ * operation that owns it, so a server action can post either shape (F-143).
+ */
+export async function saveModule(
+  headers: Headers,
+  input: unknown,
+): Promise<SaveModuleResult> {
+  const parsed = saveModuleSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new AppError('VALIDATION_FAILED', { fields: learningFields(parsed.error) });
+  }
+  const data = parsed.data;
+  switch (data.kind) {
+    case 'meta':
+      return saveModuleMeta(headers, data);
+    case 'section':
+      return saveSection(headers, data);
+    case 'objective':
+      return saveObjective(headers, data);
+    case 'reorder':
+      return reorderSections(headers, data);
+    case 'delete-section':
+      return deleteSection(headers, data);
+  }
+}
+
+// --- Student read surface (RD-LEARN-01) ------------------------------------
+
+type CognitiveLevel = (typeof COGNITIVE_LEVELS)[number];
+type SectionContentType = (typeof SECTION_CONTENT_TYPES)[number];
+
+/**
+ * RD-LEARN-01: a published module is reachable when the student is enrolled in a live class that
+ * teaches the module's subject. The subject set comes from `classes.enrolledSubjectIds`, so this
+ * module never writes the enrollment join itself (`MODULE-MAP.md` §4 rule 1).
+ */
+async function requireReachableSubject(studentId: string, subjectId: string): Promise<void> {
+  const subjects = await enrolledSubjectIds(studentId);
+  if (!subjects.includes(subjectId)) throw new AppError('NOT_FOUND');
+}
+
+export interface StudentModuleSummary {
+  readonly module_id: string;
+  readonly title: string;
+  readonly summary: string | null;
+  readonly order_index: number;
+  readonly published_at: Date;
+}
+
+/**
+ * RD-LEARN-01 list half: the published modules of every subject the calling student is enrolled in,
+ * ordered as the subject orders them. A student with no live enrollment gets an empty list, not an
+ * error: the dashboard simply has nothing to show yet.
+ */
+export async function listModulesForStudent(
+  headers: Headers,
+): Promise<{ readonly items: readonly StudentModuleSummary[] }> {
+  const actor = await requireRole(headers, 'student');
+  const subjectIds = await enrolledSubjectIds(actor.userId);
+  if (subjectIds.length === 0) return { items: [] };
+  const rows = await db
+    .select({
+      module_id: learningModules.id,
+      subject_id: learningModules.subject_id,
+      title: learningModules.title,
+      summary: learningModules.summary,
+      order_index: learningModules.order_index,
+      published_at: learningModules.published_at,
+    })
+    .from(learningModules)
+    .where(
+      and(
+        eq(learningModules.status, 'published'),
+        inArray(learningModules.subject_id, subjectIds),
+      ),
+    )
+    .orderBy(asc(learningModules.subject_id), asc(learningModules.order_index));
+  /*
+   * `learning_modules_published_carries_date` makes the null branch unreachable for a published
+   * row; dropping it keeps the column type honest instead of inventing a date.
+   */
+  const items = rows.flatMap((row) =>
+    row.published_at === null
+      ? []
+      : [
+          {
+            module_id: row.module_id,
+            title: row.title,
+            summary: row.summary,
+            order_index: row.order_index,
+            published_at: row.published_at,
+          },
+        ],
+  );
+  return { items };
+}
+
+export interface StudentObjective {
+  readonly objective_id: string;
+  readonly code: string;
+  readonly statement: string;
+  readonly cognitive_level: CognitiveLevel;
+  readonly order_index: number;
+}
+
+export interface StudentSection {
+  readonly section_id: string;
+  readonly order_index: number;
+  readonly heading: string;
+  readonly content_markdown: string;
+  readonly content_type: SectionContentType;
+}
+
+export interface StudentModule {
+  readonly module_id: string;
+  readonly title: string;
+  readonly summary: string | null;
+  readonly cp_mapping_id: string | null;
+  readonly order_index: number;
+  readonly published_at: Date;
+  readonly objectives: readonly StudentObjective[];
+  readonly sections: readonly StudentSection[];
+}
+
+/**
+ * RD-LEARN-01 detail half: one published module of a reachable subject, with its objectives and
+ * sections in the order the author set. A draft or archived module, a module of another subject and
+ * a module identifier that never existed answer the same `NOT_FOUND`.
+ */
+export async function getModuleForStudent(
+  headers: Headers,
+  moduleId: string,
+): Promise<StudentModule> {
+  const actor = await requireRole(headers, 'student');
+  if (!isUuid(moduleId)) throw new AppError('NOT_FOUND');
+  const [owned] = await db
+    .select({
+      module_id: learningModules.id,
+      subject_id: learningModules.subject_id,
+      title: learningModules.title,
+      summary: learningModules.summary,
+      cp_mapping_id: learningModules.cp_mapping_id,
+      order_index: learningModules.order_index,
+      published_at: learningModules.published_at,
+    })
+    .from(learningModules)
+    .where(and(eq(learningModules.id, moduleId), eq(learningModules.status, 'published')))
+    .limit(1);
+  if (!owned || owned.published_at === null) throw new AppError('NOT_FOUND');
+  await requireReachableSubject(actor.userId, owned.subject_id);
+
+  const [objectives, sections] = await Promise.all([
+    db
+      .select({
+        objective_id: moduleObjectives.id,
+        code: moduleObjectives.code,
+        statement: moduleObjectives.statement,
+        cognitive_level: moduleObjectives.cognitive_level,
+        order_index: moduleObjectives.order_index,
+      })
+      .from(moduleObjectives)
+      .where(eq(moduleObjectives.module_id, owned.module_id))
+      .orderBy(asc(moduleObjectives.order_index)),
+    db
+      .select({
+        section_id: moduleSections.id,
+        order_index: moduleSections.order_index,
+        heading: moduleSections.heading,
+        content_markdown: moduleSections.content_markdown,
+        content_type: moduleSections.content_type,
+      })
+      .from(moduleSections)
+      .where(eq(moduleSections.module_id, owned.module_id))
+      .orderBy(asc(moduleSections.order_index)),
+  ]);
+
+  return {
+    module_id: owned.module_id,
+    title: owned.title,
+    summary: owned.summary,
+    cp_mapping_id: owned.cp_mapping_id,
+    order_index: owned.order_index,
+    published_at: owned.published_at,
+    objectives,
+    sections,
+  };
+}
+
+export interface SequenceStep {
+  readonly section_id: string;
+  readonly heading: string;
+  readonly order_index: number;
+}
+
+export interface ModuleSequence {
+  readonly module_id: string;
+  readonly module_title: string;
+  readonly section_id: string;
+  /** One-based position of the requested section inside its module. */
+  readonly position: number;
+  readonly total: number;
+  readonly previous: SequenceStep | null;
+  readonly next: SequenceStep | null;
+}
+
+/**
+ * The section rail of RD-LEARN-01: where the requested section sits inside its module and which two
+ * sections stand beside it, so `USER-FLOW.md` step 2 can mark the current one and move forward and
+ * backward without loading the module twice. Same reachability rule as the detail read.
+ */
+export async function getModuleSequence(
+  headers: Headers,
+  sectionId: string,
+): Promise<ModuleSequence> {
+  const actor = await requireRole(headers, 'student');
+  if (!isUuid(sectionId)) throw new AppError('NOT_FOUND');
+  const [row] = await db
+    .select({
+      section_id: moduleSections.id,
+      module_id: learningModules.id,
+      module_title: learningModules.title,
+      subject_id: learningModules.subject_id,
+      status: learningModules.status,
+    })
+    .from(moduleSections)
+    .innerJoin(learningModules, eq(learningModules.id, moduleSections.module_id))
+    .where(eq(moduleSections.id, sectionId))
+    .limit(1);
+  if (!row || row.status !== 'published') throw new AppError('NOT_FOUND');
+  await requireReachableSubject(actor.userId, row.subject_id);
+
+  const steps = await db
+    .select({
+      section_id: moduleSections.id,
+      heading: moduleSections.heading,
+      order_index: moduleSections.order_index,
+    })
+    .from(moduleSections)
+    .where(eq(moduleSections.module_id, row.module_id))
+    .orderBy(asc(moduleSections.order_index));
+  const index = steps.findIndex((step) => step.section_id === row.section_id);
+  return {
+    module_id: row.module_id,
+    module_title: row.module_title,
+    section_id: row.section_id,
+    position: index < 0 ? 0 : index + 1,
+    total: steps.length,
+    previous: index > 0 ? (steps[index - 1] ?? null) : null,
+    next: index >= 0 ? (steps[index + 1] ?? null) : null,
+  };
+}
