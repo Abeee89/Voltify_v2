@@ -59,6 +59,11 @@ is DONE only when its milestone's Definition of Done is met).
 | T03-015 | M03 | Hand-calculated fixtures for all 9 areas | FR-SIM-001 | DONE |
 | T03-016 | M03 | Frame-budget trace instrumentation | NFR-PERF-002 | BLOCKED — needs Playwright + Android emulation, no scaffold (deferred at G4 2026-12-07) |
 | T03-017 | M03 | Engine import-boundary lint rule (engine/** self only) | FR-SIM-001 | DONE |
+| T03-018 | M03 | Engine corrections required by the UI (6-band resistor parse, meter range clamp, protection `reset`) | FR-SIM-002, FR-SIM-003, FR-SIM-008 | OPEN |
+| T03-019 | M03 | Simulation registry: catalog constant + per-simulation clamp/compute/defaults dispatch | FR-SIM-001, FR-SIM-006 | OPEN |
+| T03-020 | M03 | Harness interaction layer: live-region throttle, clamped/error/tripped states, reduced motion, deep-link state | FR-SIM-006, FR-LEARN-004 | OPEN |
+| T03-021 | M03 | `simulations` + `simulation_attempts` schema, migration, catalog seed, version parity | RD-SIM-01 | OPEN |
+| T03-022 | M03 | `OP-SIM-01` `recordAttempt`: payload schema, version/enablement/enrollment guards, insert, 8 KB bound | FR-SIM-001, FR-SIM-006 | OPEN |
 | T04-001 | M04 | Provider registry and adapters (interface + stub) | FR-AI-001, 002 | OPEN |
 | T04-002 | M04 | Prompt registry + versioning (`ai_prompts`) | FR-AI-012 | OPEN |
 | T04-003 | M04 | RAG retrieval (pgvector) + topic-tag filter | FR-AI-003 | OPEN |
