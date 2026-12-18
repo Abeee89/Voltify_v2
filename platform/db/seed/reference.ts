@@ -1,7 +1,7 @@
 import { and, eq, ne } from 'drizzle-orm';
 import { pathToFileURL } from 'node:url';
 import { hashCredential } from '../../auth/credential-hash.ts';
-import { academicYears, accounts, subjects, users } from '../schema/index.ts';
+import { academicYears, accounts, cpMappings, subjects, users } from '../schema/index.ts';
 import {
   createSeedDb,
   parseFlags,
@@ -15,10 +15,9 @@ import { seededUuid } from './namespace.ts';
  * The reference tier (`SEED-DATA-STRATEGY.md` sections 3, 5 and 7): the rows every environment needs
  * before anyone signs in, and the only tier that may run against production.
  *
- * M01 covers the part of the catalog whose tables exist: the active academic year, the subject, and
- * the administrator from the environment. The eight simulations, five badges, three prompt versions
- * and the CP rows of section 3 belong to tables that arrive with their own milestones (F-135), so
- * this file grows by adding a step, not by changing how a run works.
+ * M02 adds the six provisional CP rows of `CURRICULUM-MAPPING.md` §1 on top of the subject and the
+ * administrator; the eight simulations, five badges and three prompt versions still wait on their
+ * own tables and milestones (F-135).
  *
  * Each step reads its natural key first (section 5), then writes only what is absent or changed: the
  * report says which of the two happened, a second run writes nothing, and `--dry-run` performs the
@@ -36,6 +35,48 @@ export const REFERENCE_SUBJECT = {
   name: 'Dasar-Dasar Teknik Ketenagalistrikan',
   phase: 'E',
 } as const;
+
+/**
+ * The six structural CP rows of `CURRICULUM-MAPPING.md` §1. The codes are identifiers of this
+ * platform, never official curriculum codes; every row stays `provisional` until school validation.
+ */
+export const REFERENCE_CP_ROWS = [
+  {
+    cp_code: 'CP-DDTK-01',
+    element: 'Keselamatan dan kesehatan kerja listrik',
+    statement:
+      'Hazard kejut listrik, proteksi sentuh langsung dan tidak langsung, serta fungsi pengaman.',
+  },
+  {
+    cp_code: 'CP-DDTK-02',
+    element: 'Besaran dan konsep dasar kelistrikan',
+    statement: 'Muatan, tegangan, arus, hambatan, daya, dan energi.',
+  },
+  {
+    cp_code: 'CP-DDTK-03',
+    element: 'Komponen pasif dan material penghantar',
+    statement:
+      'Resistor, kode warna, kapasitor, induktor, jenis kabel, dan KHA menurut PUIL.',
+  },
+  {
+    cp_code: 'CP-DDTK-04',
+    element: 'Rangkaian listrik arus searah',
+    statement:
+      'Hukum Ohm, Hukum Kirchhoff, seri, paralel, campuran, pembagi tegangan dan arus.',
+  },
+  {
+    cp_code: 'CP-DDTK-05',
+    element: 'Alat ukur dan alat uji kelistrikan',
+    statement:
+      'Prinsip kerja, pembacaan skala, pemilihan batas ukur, dan prosedur K3 multimeter serta tang ampere.',
+  },
+  {
+    cp_code: 'CP-DDTK-06',
+    element: 'Arus bolak-balik dan penerangan dasar',
+    statement:
+      'Gelombang sinusoidal 50 Hz 220 V, segitiga daya, dan pengawatan saklar satu fasa.',
+  },
+] as const;
 
 /** One line of the run report, in the order the steps ran. */
 export type SeedStep = string;
@@ -207,6 +248,55 @@ async function upsertAdmin(db: SeedDb, options: ReferenceOptions, steps: SeedSte
   steps.push(`accounts ${adminUserId} credential hash inserted`);
 }
 
+/**
+ * Upserts the six provisional CP rows on `(subject_id, cp_code)`. A row already validated by the
+ * school is never overwritten by the seed (strategy §5); an existing provisional row is refreshed.
+ */
+async function upsertCpRows(
+  db: SeedDb,
+  options: ReferenceOptions,
+  subjectId: string,
+  steps: SeedStep[],
+): Promise<void> {
+  const { dryRun } = options;
+  for (const row of REFERENCE_CP_ROWS) {
+    const [existing] = await db
+      .select({ id: cpMappings.id, validation_status: cpMappings.validation_status })
+      .from(cpMappings)
+      .where(and(eq(cpMappings.subject_id, subjectId), eq(cpMappings.cp_code, row.cp_code)))
+      .limit(1);
+    if (existing?.validation_status === 'validated') {
+      steps.push(`cp_mappings ${row.cp_code} validated - skipped`);
+      continue;
+    }
+    if (dryRun) {
+      steps.push(
+        existing === undefined
+          ? `would insert cp_mappings ${row.cp_code} (provisional)`
+          : `would update cp_mappings ${row.cp_code} (provisional)`,
+      );
+      continue;
+    }
+    if (existing !== undefined) {
+      await db
+        .update(cpMappings)
+        .set({ element: row.element, statement: row.statement })
+        .where(eq(cpMappings.id, existing.id));
+      steps.push(`cp_mappings ${row.cp_code} updated (provisional)`);
+      continue;
+    }
+    await db.insert(cpMappings).values({
+      id: seededUuid(`cp:${row.cp_code}`),
+      subject_id: subjectId,
+      cp_code: row.cp_code,
+      element: row.element,
+      statement: row.statement,
+      validation_status: 'provisional',
+    });
+    steps.push(`cp_mappings ${row.cp_code} inserted (provisional)`);
+  }
+}
+
 /** Writes the reference rows and answers the identifiers the demo tier builds on. */
 export async function runReferenceSeed(
   db: SeedDb,
@@ -215,6 +305,7 @@ export async function runReferenceSeed(
   const steps: SeedStep[] = [];
   const academicYearId = await upsertAcademicYear(db, options, steps);
   const subjectId = await upsertSubject(db, options, steps);
+  await upsertCpRows(db, options, subjectId, steps);
   await upsertAdmin(db, options, steps);
 
   return { steps, academicYearId, subjectId };

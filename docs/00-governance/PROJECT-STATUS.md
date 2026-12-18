@@ -14,10 +14,10 @@ creates it.
 | 2 | Specification | `docs/02-architecture/` (6 documents + 9 ADRs, G2 approved), `docs/03-data/` (8 documents, G3 approved), `docs/04-api/` (5 documents, G4 approved), `docs/11-quality/SECURITY-CHECKLIST.md` (G4 approved), `docs/05-ux/` (8 documents, G5 approved), `docs/06-ai/` (11 documents, G6 approved), `docs/07-simulation/` (5 documents, G7 approved) | APPROVED — G2, G3, G4, G5, G6 and G7 approved 2026-12-05 |
 | 3 | Planning | `docs/08-workflow/` (8 diagrams), `docs/09-specifications/` (4 templates, + 8 simulation-spec instances 2026-12-07), `docs/10-tasks/` (5 documents) | APPROVED — G8 approved 2026-12-06 |
 | 4 | Approval | nine of eleven gates closed (G1…G9); G10 raised for M00, others pending (§2) | IN PROGRESS |
-| 5 | Implementation | M03 engine + harness (§5 M03 record); M00 C00-01..C00-03 (§6 M00 record); M01 C01-01..C01-04 (§7 M01 record) | IN PROGRESS — M03 engine chapters implemented out of order; M00 chapters implemented 2026-12-14, closure pending prompt 14; M01 C01-01..C01-03 implemented 2026-12-14 and C01-04 on 2026-12-15 |
-| 6 | Testing | `tests/unit/{engine,platform,governance,identity,classes,admin,learning,analytics}/` — 37 files / 268 tests; `tests/integration/` — 9 files / 52 tests; `.github/workflows/ci.yml` | IN PROGRESS — 268 unit tests green and 4 integration tests passed / 48 self-skipped under Vitest (2026-12-18); the integration rows run against a disposable Neon branch and self-skip without `DATABASE_URL`/`AUTH_SECRET`, which is what CI does today; the first push is pending and e2e plus frame trace stay blocked |
+| 5 | Implementation | M03 engine + harness (§5 M03 record); M00 C00-01..C00-03 (§6 M00 record); M01 C01-01..C01-05; M02 C02-01..C02-05 (chapter reports in `docs/13-reports/`) | IN PROGRESS — M03 engine chapters implemented out of order; M00/M01/M02 chapters implemented 2026-12-14/18, milestone closures pending; M02's migrations `0003`–`0005` remain unapplied in this checkout (KI-2) |
+| 6 | Testing | `tests/unit/{engine,platform,governance,identity,classes,admin,learning,analytics}/` — 39 files / 273 tests; `tests/integration/` — 10 files / 57 tests; `.github/workflows/ci.yml` | IN PROGRESS — 273 unit tests green and 4 integration tests passed / 53 self-skipped under Vitest (2026-12-18); the integration rows run against a disposable Neon branch and self-skip without `DATABASE_URL`/`AUTH_SECRET`, which is what CI does today; the first push is pending and e2e plus frame trace stay blocked |
 | 7 | Code Review | M03 engine reviewed in working sessions | IN PROGRESS |
-| 8 | Documentation Update | M03 specs and tracking updated (§5); M01 reports and tracking updated for C01-01..C01-04 (§7), including the two class specification instances in `docs/09-specifications/`; remaining docs follow the milestone | IN PROGRESS |
+| 8 | Documentation Update | M03 specs and tracking updated (§5); M01 reports and tracking updated for C01-01..C01-05; M02 reports C02-01..C02-05 and the six `MODULE-SPEC-MOD-0N.md` instances; remaining docs follow the milestone | IN PROGRESS |
 | 9 | Acceptance | none — M03 G4 not yet signed | NOT STARTED |
 | 10 | Progress Update | M03 record below; M00 and M01 records below; full progress in `PROGRESS.md` | IN PROGRESS |
 
@@ -55,15 +55,15 @@ Per-prompt gates G10 and G11 follow the same scheme and are enumerated in
 | `docs/06-ai/` | AI and simulation | 11 | APPROVED |
 | `docs/07-simulation/` | simulation | 5 | APPROVED |
 | `docs/08-workflow/` | workflow diagrams | 8 | APPROVED |
-| `docs/09-specifications/` | specification templates, simulation spec instances, module feature/API instances | 4 + 8 + 4 | APPROVED (templates); 8 M03 instances DRAFT — 2026-12-07; `FEATURE-SPEC-CLASSES.md` and `API-SPEC-CLASSES.md` DRAFT — 2026-12-15; `FEATURE-SPEC-CP-MAPPING.md` and `API-SPEC-CP-MAPPING.md` DRAFT — 2026-12-16 |
+| `docs/09-specifications/` | specification templates, simulation spec instances, module feature/API instances, module specifications | 4 + 8 + 4 + 6 | APPROVED (templates); 8 M03 instances DRAFT — 2026-12-07; `FEATURE-SPEC-CLASSES.md`, `API-SPEC-CLASSES.md`, `FEATURE-SPEC-CP-MAPPING.md` and `API-SPEC-CP-MAPPING.md` DRAFT — 2026-12-15/16; `MODULE-SPEC-MOD-01..06.md` DRAFT — 2026-12-18 |
 | `docs/10-tasks/` | task planning | 5 | APPROVED |
 | `docs/12-deployment/` | deployment | 7 | APPROVED |
-| `docs/13-reports/` | reports | 12 | `C00-01-SCAFFOLD-REPORT.md`, `C00-02-GOVERNANCE-AUDIT.md`, `C00-03-CI-EVIDENCE.md`, `C01-01-DB-AUTH-REPORT.md`, `C01-02-IDENTITY-REPORT.md`, `C01-03-IDENTITY-CREDENTIAL-REPORT.md` DRAFT — 2026-12-14; `C01-04-CLASSES-REPORT.md` DRAFT — 2026-12-15; `C01-05-ADMIN-SCREENS-SEEDS-REPORT.md`, `C02-01-LEARNING-SERVICE-REPORT.md`, `C02-02-CP-MAPPING-REPORT.md` and `C02-03-MODULE-AUTHORING-REPORT.md` DRAFT — 2026-12-16; `C02-04-STUDENT-READING-REPORT.md` DRAFT — 2026-12-18 |
+| `docs/13-reports/` | reports | 13 | `C00-01-SCAFFOLD-REPORT.md`, `C00-02-GOVERNANCE-AUDIT.md`, `C00-03-CI-EVIDENCE.md`, `C01-01-DB-AUTH-REPORT.md`, `C01-02-IDENTITY-REPORT.md`, `C01-03-IDENTITY-CREDENTIAL-REPORT.md` DRAFT — 2026-12-14; `C01-04-CLASSES-REPORT.md` DRAFT — 2026-12-15; `C01-05-ADMIN-SCREENS-SEEDS-REPORT.md`, `C02-01-LEARNING-SERVICE-REPORT.md`, `C02-02-CP-MAPPING-REPORT.md` and `C02-03-MODULE-AUTHORING-REPORT.md` DRAFT — 2026-12-16; `C02-04-STUDENT-READING-REPORT.md` and `C02-05-RAG-CHUNKING-SEEDS-REPORT.md` DRAFT — 2026-12-18 |
 | `modules/simulation/` | engine, harness, index | 11 source files | implemented 2026-12-07 |
 | `tests/unit/engine/` | engine unit tests | 13 files / 81 tests | green — 2026-12-07 |
 | `package.json` + `package-lock.json` | scaffold | 1 + 1 | created 2026-12-14 — exact pins, Node 24 `engines` |
 | `app/` + `components/ui/` | App Router shell + shadcn-API primitives | 4 + 3 | scaffold 2026-12-14 |
-| `platform/` | `config/{env,limits}`, `errors/app-error`, `obs/logger`, `db/{client,schema/index}`, `db/migrations/{0001_lively_loki,0001_rapid_la_nuit,0002_faithful_joshua_kane}.sql`, `auth/{session-lifetime,server,client,digest,session-token,opaque-token,credential-hash,session-token-store}` | 14 source files + 3 migrations | scaffold 2026-12-14; M01 C01-01..C01-03 added 2026-12-14 |
+| `platform/` | `config/{env,limits}`, `errors/app-error`, `obs/logger`, `db/{client,schema/index}`, `db/migrations/{0001..0005}.sql`, `content/chunking.ts`, `db/seed/{connection,namespace,reference,demo,module-content}.ts`, `auth/{session-lifetime,server,client,digest,session-token,opaque-token,credential-hash,session-token-store}` | 20 source files + 5 migrations | scaffold 2026-12-14; M01 C01-01..C01-03 and M02 C02-05 added 2026-12-14/18 |
 | `modules/identity/` | identity module | 5 source files | implemented 2026-12-14 — `schema`, `throttle`, `policy`, `service`, `index` (C01-02, extended by C01-03) |
 | `modules/classes/` | classes module | 3 source files | implemented 2026-12-15 — `schema`, `service`, `index` (C01-04: OP-CLASS-01..08, RD-CLASS-01's read surface, `isEnrolled`) |
 | `tests/unit/{platform,governance,identity,classes}/` + `tests/integration/` | platform, governance, identity, class and integration tests | 6 + 1 + 6 + 1 + 5 files / 22 + 4 + 53 + 15 + 18 tests | green 2026-12-15 — includes U-101..U-106, the T01-002 schema-mapping test, C01-03's schema and token files and C01-04's class schema file; the identity and class integration rows pass against the disposable Neon branch (I-101..I-106, I-108, I-109 and OP-AUTH-01..06, OP-CLASS-01..08) and self-skip when no `DATABASE_URL` is set |
@@ -166,4 +166,4 @@ Evidence reports: `C01-01-DB-AUTH-REPORT.md`, `C01-02-IDENTITY-REPORT.md`,
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-16
+Last Updated: 2026-12-18

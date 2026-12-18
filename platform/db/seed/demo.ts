@@ -8,10 +8,17 @@ import {
   classCodes,
   classEnrollments,
   classes,
+  cpMappings,
+  learningModules,
   loginAttempts,
+  materialChunks,
+  moduleObjectives,
+  moduleSections,
   users,
   verifications,
 } from '../schema/index.ts';
+import { buildSectionChunks } from '../../content/chunking.ts';
+import { readModuleContentFiles } from './module-content.ts';
 import {
   connectionHost,
   createSeedDb,
@@ -63,6 +70,21 @@ export const DEMO_CLASS = { name: 'X TITL 1' } as const;
  * end-to-end test can both type it without reading the database.
  */
 export const DEMO_CLASS_CODE = 'DEMO01';
+
+/** The six demo modules of `COMPONENT-INVENTORY.md` CMP-31 and `CURRICULUM-MAPPING.md` §2. */
+export const DEMO_MODULE_IDS = [
+  'MOD-01',
+  'MOD-02',
+  'MOD-03',
+  'MOD-04',
+  'MOD-05',
+  'MOD-06',
+] as const;
+
+/** The deterministic identifier of a demo module, shared by the seed and `--reset-demo`. */
+function moduleSeedId(moduleId: string): string {
+  return seededUuid(`module:${moduleId}`);
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -134,9 +156,14 @@ async function deleteDemoRows(db: SeedDb, steps: SeedStep[]): Promise<void> {
   await db.delete(verifications).where(inArray(verifications.identifier, demoIdentifiers));
   await db.delete(classEnrollments).where(inArray(classEnrollments.class_id, [classId]));
   await db.delete(classCodes).where(inArray(classCodes.class_id, [classId]));
+  await db
+    .delete(learningModules)
+    .where(inArray(learningModules.id, DEMO_MODULE_IDS.map(moduleSeedId)));
   await db.delete(classes).where(inArray(classes.id, [classId]));
   await db.delete(users).where(inArray(users.id, demoUserIds));
-  steps.push('reset: throttle rows, reset tokens, enrollments, class codes, class and users deleted');
+  steps.push(
+    'reset: throttle rows, reset tokens, enrollments, class codes, modules, class and users deleted',
+  );
 }
 
 /** The demo rows the run needs, so a caller can build them without touching the database. */
@@ -152,6 +179,116 @@ export function demoIdentifiers(): DemoIdentifiers {
     studentIds: new Map(DEMO_STUDENTS.map((student) => [student.username, seededUuid(student.username)])),
     classId: seededUuid(classNaturalKey(DEMO_TEACHER.email)),
   };
+}
+
+/**
+ * Writes the six published proof modules, their objectives, sections and chunks in one transaction
+ * per module. The files are read from `content/modules/` so the seed and the authored sources never
+ * disagree; existing modules are skipped (strategy §5), and `module_simulation_links` waits for the
+ * simulation catalog of M03 (F-138), so this step does not invent simulation identifiers.
+ */
+async function seedDemoModules(
+  db: SeedDb,
+  options: DemoOptions,
+  subjectId: string,
+  teacherId: string,
+  steps: SeedStep[],
+): Promise<void> {
+  const { dryRun, now } = options;
+  const modules = readModuleContentFiles();
+  const cpRows = await db
+    .select({ id: cpMappings.id, cp_code: cpMappings.cp_code })
+    .from(cpMappings)
+    .where(eq(cpMappings.subject_id, subjectId));
+  const cpByCode = new Map(cpRows.map((row) => [row.cp_code, row.id]));
+
+  for (const mod of modules) {
+    const moduleId = moduleSeedId(mod.module_id);
+    const [existing] = await db
+      .select({ id: learningModules.id })
+      .from(learningModules)
+      .where(
+        and(
+          eq(learningModules.subject_id, subjectId),
+          eq(learningModules.order_index, mod.metadata.order_index),
+        ),
+      )
+      .limit(1);
+    if (existing !== undefined) {
+      steps.push(`learning_modules ${mod.module_id} already present - skipped`);
+      continue;
+    }
+    const cpMappingId = cpByCode.get(mod.metadata.cp_code);
+    if (cpMappingId === undefined) {
+      throw new Error(
+        `cp_mappings ${mod.metadata.cp_code} is missing for ${mod.module_id}; run the reference tier first`,
+      );
+    }
+
+    const objectiveRows = mod.objectives.map((objective) => ({
+      id: seededUuid(`module:${mod.module_id}:objective:${objective.code}`),
+      module_id: moduleId,
+      code: objective.code,
+      statement: objective.statement,
+      cognitive_level: objective.cognitive_level,
+      order_index: objective.order_index,
+    }));
+    const sectionRows = mod.sections.map((section) => ({
+      id: seededUuid(`module:${mod.module_id}:section:${section.order_index}`),
+      module_id: moduleId,
+      order_index: section.order_index,
+      heading: section.heading,
+      content_markdown: section.content_markdown,
+      content_type: section.content_type,
+    }));
+    const chunkRows = mod.sections.flatMap((section) => {
+      const sectionId = seededUuid(
+        `module:${mod.module_id}:section:${section.order_index}`,
+      );
+      return buildSectionChunks({
+        moduleId,
+        sectionId,
+        heading: section.heading,
+        body: section.content_markdown,
+        topicTag: mod.metadata.topic_tag,
+      }).map((chunk) => ({
+        id: seededUuid(
+          `module:${mod.module_id}:section:${section.order_index}:chunk:${chunk.chunk_index}`,
+        ),
+        ...chunk,
+      }));
+    });
+
+    if (dryRun) {
+      steps.push(
+        `would insert learning_modules ${mod.module_id} (published, ${objectiveRows.length} objectives, ${sectionRows.length} sections, ${chunkRows.length} chunks)`,
+      );
+      continue;
+    }
+
+    await db.transaction(async (tx) => {
+      await tx.insert(learningModules).values({
+        id: moduleId,
+        subject_id: subjectId,
+        cp_mapping_id: cpMappingId,
+        title: mod.metadata.title,
+        summary: mod.metadata.summary,
+        order_index: mod.metadata.order_index,
+        status: 'published',
+        published_at: now,
+        author_id: teacherId,
+      });
+      await tx.insert(moduleObjectives).values(objectiveRows);
+      await tx.insert(moduleSections).values(sectionRows);
+      if (chunkRows.length > 0) await tx.insert(materialChunks).values(chunkRows);
+    });
+    steps.push(
+      `learning_modules ${mod.module_id} inserted (published, ${objectiveRows.length} objectives, ${sectionRows.length} sections, ${chunkRows.length} chunks)`,
+    );
+  }
+  steps.push(
+    'module_simulation_links not seeded: the simulation catalog arrives in M03 (F-138)',
+  );
 }
 
 /** Writes the demo rows, creating only what is absent (section 5: "skip if present"). */
@@ -196,6 +333,9 @@ export async function runDemoSeed(db: SeedDb, options: DemoOptions): Promise<Dem
     steps.push(`users ${DEMO_TEACHER.email} inserted (teacher)`);
   }
   if (teacherId === undefined) throw new Error('the demo teacher was not resolved');
+
+  // --- the six proof modules, on the subject and author resolved above ---
+  await seedDemoModules(db, options, reference.subjectId, teacherId, steps);
 
   // --- the two students (section 4: PIN 123456 in development only, no forced change) ---
   const studentIds = new Map<string, string>();

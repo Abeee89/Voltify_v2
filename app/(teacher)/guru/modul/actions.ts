@@ -186,7 +186,11 @@ export async function publishModuleAction(
   formData: FormData,
 ): Promise<PublishState> {
   const moduleId = field(formData, 'module_id');
-  const result = await runAction<{ readonly module_id: string; readonly published_at: Date }>(
+  const result = await runAction<{
+    readonly module_id: string;
+    readonly published_at: Date;
+    readonly chunk_count: number;
+  }>(
     'OP-LEARN-06',
     async () => {
       const requestHeaders = await headers();

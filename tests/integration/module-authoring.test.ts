@@ -22,9 +22,9 @@
 //
 // Not asserted here: `getModuleForStudent`'s enrollment branch (I-202), which needs a class
 // enrollment and belongs to the student surface of C02-04; visibility after publication for an
-// enrolled student (I-203) and the chunk replacement of `material_chunks` (I-204, I-205) arrive with
-// C02-05. The gate scenario asserts the refusal, never a chunk count: no `material_chunks` table
-// exists yet (F-140).
+// enrolled student (I-203) lives in the student suite; chunk replacement and archive deletion are
+// I-204/I-205 in `tests/integration/chunking.test.ts`. The gate scenario asserts the refusal, not a
+// chunk count; the successful publication below asserts that its chunk set is non-empty.
 
 import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -83,7 +83,11 @@ type SaveObjective = (
 type PublishModule = (
   headers: Headers,
   input: unknown,
-) => Promise<{ readonly module_id: string; readonly published_at: Date }>;
+) => Promise<{
+  readonly module_id: string;
+  readonly published_at: Date;
+  readonly chunk_count: number;
+}>;
 type ListSubjectOptions = (headers: Headers) => Promise<
   readonly {
     readonly subject_id: string;
@@ -402,6 +406,7 @@ suite(
         module_id: authoredModuleId,
       });
       expect(published.published_at).toBeInstanceOf(Date);
+      expect(published.chunk_count).toBeGreaterThan(0);
 
       const error = await refusalOf(() =>
         harness.saveModuleMeta(authorHeaders, {

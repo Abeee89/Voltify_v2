@@ -14,15 +14,20 @@ import type { ActionResult } from '@/platform/errors/http-map';
  * and the button stays disabled while anything is listed. The service enforces the same gate under
  * a row lock — this panel is the explanation, not the rule.
  *
- * UF-09 step 7 promises `Diterbitkan tanpa indeks AI` when the publication could not build chunks.
- * `material_chunks` arrives with chapter C02-05, so the panel says what is true in M02 instead: the
- * module is readable by students and its material is not yet indexed for the tutor (F-140).
+ * UF-09 step 7 promises a publication result that states whether the material was indexed.
+ * M02 writes `material_chunks` with a null embedding (M04 fills it once `BLK-003` closes), so the
+ * success sentence names the stored chunk count and says the vector index is still pending.
  *
  * Archiving is offered beside publication because the editor refuses to change a published module
  * and tells the author to archive it first; without this control that sentence would name a step the
  * interface cannot perform.
  */
-export type PublishState = ActionResult<{ readonly module_id: string; readonly published_at: Date }> | null;
+export type PublishState =
+  ActionResult<{
+    readonly module_id: string;
+    readonly published_at: Date;
+    readonly chunk_count: number;
+  }> | null;
 
 export type PublishAction = (state: PublishState, formData: FormData) => Promise<PublishState>;
 
@@ -81,7 +86,8 @@ export function PublishPanel({
       {publishFailure !== undefined && <ErrorBanner message={publishFailure.message} />}
       {publishState?.ok === true && (
         <p role="status" className="text-small text-success">
-          Modul terbit. Materi belum masuk indeks tutor AI; siswa sudah dapat membacanya.
+          Modul terbit. {publishState.data.chunk_count} cuplikan materi tersimpan; vektor AI diisi
+          pada tahap berikutnya.
         </p>
       )}
       {archiveFailure !== undefined && <ErrorBanner message={archiveFailure.message} />}

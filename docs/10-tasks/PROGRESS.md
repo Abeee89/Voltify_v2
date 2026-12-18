@@ -13,7 +13,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | :--- | :--- | :--- | :--- |
 | M00 | IN PROGRESS — C00-01..C00-03 implemented 2026-12-14 | milestone closure: prompt 14 → G11 | G10 (M00) record still OPEN in §2 |
 | M01 | IN PROGRESS — C01-01..C01-05 implemented 2026-12-14 (C01-04 on 2026-12-15, C01-05 on 2026-12-16); every chapter of `CHAPTER-MAP.md` is built | milestone closure: the M01 test and completion reports, then G2 | CI skips the identity, class and admin integration rows because the pipeline carries no database secret (KI-1); `AC-08` waits on the human |
-| M02 | IN PROGRESS — C02-01..C02-03 implemented 2026-12-16, C02-04 on 2026-12-18 (4 of 5 chapters) | chapter C02-05 (RAG chunking at publication + six seeds) | `DATABASE_URL` absent, so `0003_noisy_blue_blade` and `0004_square_satana` are generated but unapplied, the M02 integration rows and E-201..E-203 are skipped and no page could be rendered (KI-2); E-203 also waits on the M03 catalog (F-138) and the assessment link on M05 (F-145) |
+| M02 | IN PROGRESS — C02-01..C02-05 implemented 2026-12-16/18 (5 of 5 chapters; closure evidence and the human gate remain) | M02 test and completion reports, then G11/G2 as the roadmap requires | `DATABASE_URL` absent, so `0003_noisy_blue_blade`, `0004_square_satana` and `0005_nebulous_nightmare` are generated but unapplied, the M02 integration rows and E-201..E-203 are skipped and no page could be rendered (KI-2); E-203 also waits on the M03 catalog (F-138), the assessment link on M05 (F-145), the embedding on M04 (F-161) and the simulation-link rows on M03 (F-162) |
 | M03 | DONE (engine chapters) — UI chapters deferred | engine + harness chapters accepted at G4 (signoff 2026-12-07); C03-03..C03-05 move with the M00 scaffold | M00 C00-01 scaffold for the UI chapters |
 | M04 | NOT STARTED | prompt 9 plan after G9 | G9; `BLK-003` for production provider |
 | M05 | NOT STARTED | prompt 9 plan after G9 | G9 |
@@ -301,6 +301,24 @@ operation or 60/min counter (F-155), the M03 harness gap (F-156), the M05 assess
 the M08 `in_progress`/`reading_seconds` projection (F-158) and the new component ids CMP-84..87
 (F-159). Report: `docs/13-reports/C02-04-STUDENT-READING-REPORT.md`.
 
+**C02-05 (RAG chunking at publication + seed modules)** — the chapter added `material_chunks` and
+migration `0005_nebulous_nightmare` (with the pgvector extension), the pure
+`platform/content/chunking.ts` (200-token target, 300-token cap, CP→topic mapping), chunk
+delete-and-rebuild inside `publishModule` with `chunk_count` in the result, and chunk deletion in
+`archiveModule`. A repeated publish of an already-published module leaves its chunk set untouched,
+so existing citations stay valid; archive → publish is the replacement path and I-204 asserts it.
+The six `content/modules/MOD-0N-*.md` proof files, the interim parser
+`platform/db/seed/module-content.ts`, provisional CP rows `CP-DDTK-01..06`, six published seed
+modules with objectives/sections/chunks and six `MODULE-SPEC-MOD-0N.md` instances are in place.
+Evidence: typecheck clean, lint 0 problems, 39 files / 273 unit tests green (37/268 before; U-204 3
+and the seed-content contract 2), `npm run test:integration` 2 files / 4 tests green with 8 files /
+53 skipped (I-204/I-205's five scenarios written and self-skipping without credentials, KI-2),
+`npm run db:generate` no schema change, `npx drizzle-kit check` green, `npm run build` PASS with
+placeholder values (`.next/BUILD_ID` `ZC9w28FXCFemRDL9KOOTE`), `npx playwright test --list` 18
+matches. Findings: F-140 closed; no authoring `learning_events` value (F-160), nullable embedding
+and the M02/M04 table split (F-161), simulation links deferred to M03 (F-162) and the interim seed
+parser (F-163). Report: `docs/13-reports/C02-05-RAG-CHUNKING-SEEDS-REPORT.md`.
+
 ## 4. Next Actions
 
 1. Close M01: write the milestone test and completion reports from the green evidence of
@@ -318,15 +336,18 @@ the M08 `in_progress`/`reading_seconds` projection (F-158) and the new component
 5. M03 follow-up, now unblocked by C00-01: implement C03-03..C03-05 (page shell, scene components,
    controls, formula panel, modes, hazard overlay, version chip), re-open the deferred tasks, then run
    the e2e and frame-trace obligations.
-6. Apply `0003_noisy_blue_blade` and `0004_square_satana` to a disposable Neon branch and run the M02
-   integration and end-to-end rows (KI-2), including I-206..I-208, E-201..E-203, the rendered
-   `/admin/kurikulum`, both authoring pages and the student reading view. C02-02's report §7 items 2
-   and C02-03's report §7 item 5 read C02-03 and the master data differently from `CHAPTER-MAP.md`
-   §1, which is F-153; no master-data chapter exists in M02, and `subjects.is_active` is now served
-   by `listSubjectOptions` for the surface that wants it.
-7. Continue M02 with C02-05: `material_chunks` delete-then-insert on publish and delete on archive,
-   the six seed modules with provisional CP/TP rows, and the `learning_events` authoring-value
-   finding. T02-007/E-203 and T02-008 wait on M03 and M05 respectively (F-156, F-157).
+6. Apply `0003_noisy_blue_blade`, `0004_square_satana` and `0005_nebulous_nightmare` to a disposable
+   Neon branch, run `npm run db:seed:reference` and `npm run db:seed:demo`, then run the M02
+   integration and end-to-end rows (KI-2): I-204/I-205 and I-206..I-208, E-201..E-203, the six
+   seeded modules and their chunk rows, the rendered `/admin/kurikulum`, both authoring pages and
+   the student reading view. C02-02's report §7 items 2 and C02-03's report §7 item 5 read C02-03
+   and the master data differently from `CHAPTER-MAP.md` §1, which is F-153; no master-data chapter
+   exists in M02, and `subjects.is_active` is now served by `listSubjectOptions`.
+7. Write the M02 milestone test and completion reports from the green local evidence and the
+   database run above, then close M02 with the human gate. Remaining owning-milestone work:
+   M04 embeddings/retrieval (F-161), M03 simulation catalog and link rows (F-138, F-162), M05
+   assessment link (F-145), M14 full parser/content (F-163), and T02-007/E-203 plus T02-008 stay
+   `BLOCKED` until those land.
 
 ---
 

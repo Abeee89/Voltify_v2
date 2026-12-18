@@ -2,11 +2,14 @@ import 'server-only';
 import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/platform/db/client';
 import {
+  cpMappings,
   learningModules,
+  materialChunks,
   moduleObjectives,
   moduleSections,
   moduleSimulationLinks,
 } from '@/platform/db/schema';
+import { buildSectionChunks, topicTagForCpCode } from '@/platform/content/chunking';
 import { AppError, isAppError } from '@/platform/errors/app-error';
 import { enrolledSubjectIds, taughtSubjectIds } from '@/modules/classes';
 import { requireRole, type Actor } from '@/modules/identity';
@@ -48,10 +51,9 @@ import {
  * - a state transition and everything it implies commit together (`API-SPEC.md` §2, no partial
  *   success).
  *
- * Obligations of the frozen contract that M02 has no table for are recorded as findings instead of
- * being faked:
- * - OP-LEARN-06 answers `published_at` and `chunk_count`, and OP-LEARN-07 deletes chunks in the
- *   same transaction; both need `material_chunks`, which chapter C02-05 brings (F-140);
+ * Obligations of the frozen contract still owned by a later milestone are recorded as findings:
+ * - OP-LEARN-06 and OP-LEARN-07 now write and delete `material_chunks` (C02-05); the vector itself
+ *   stays null until M04 selects a provider (`BLK-003`, F-161);
  * - the per-hour limits of §12 (60, 120 and 5) need a persisted counter the M02 schema does not
  *   have (F-141, the same gap as F-124);
  * - the audit row OP-LEARN-05 and OP-LEARN-07 owe needs `audit_logs`, which no milestone has
@@ -453,6 +455,7 @@ export async function deleteSection(headers: Headers, input: unknown): Promise<O
 export interface PublishModuleResult {
   readonly module_id: string;
   readonly published_at: Date;
+  readonly chunk_count: number;
 }
 
 /**
@@ -463,10 +466,11 @@ export interface PublishModuleResult {
  * publication cannot interleave with the section delete of another request for the same module.
  * `published_at` keeps the date of the first publication (`DATA-DICTIONARY.md` §5).
  *
- * The frozen response also carries `chunk_count`, and the failure mode
- * `AI_UNAVAILABLE`/`published_without_chunks` belongs to the embedding step. `material_chunks` is
- * owned by `ai-core` and arrives with chapter C02-05, so this call answers `published_at` alone
- * rather than a count it cannot compute (F-140).
+ * The module's chunks are deleted and rebuilt in the same transaction (ADR-0006,
+ * `DATABASE-DESIGN.md` §10). A repeated publish of an already-published module is idempotent: it
+ * answers the current chunk count without rewriting rows, so citations held by an earlier AI
+ * response stay valid. Embedding is M04's (`BLK-003`); M02 stores the chunk text with a null
+ * vector (F-161) and never claims `published_without_chunks`, because no embedding call is made.
  */
 export async function publishModule(
   headers: Headers,
@@ -486,6 +490,7 @@ export async function publishModule(
         id: learningModules.id,
         status: learningModules.status,
         published_at: learningModules.published_at,
+        cp_mapping_id: learningModules.cp_mapping_id,
       })
       .from(learningModules)
       .where(and(eq(learningModules.id, module_id), ownedModuleWhere(actor.userId)))
@@ -493,16 +498,24 @@ export async function publishModule(
       .limit(1);
     if (!owned) throw new AppError('NOT_FOUND');
     // A second press must not fail the author whose first answer was lost: the module is already
-    // visible and nothing is written (the contract is silent; no state changes either way).
+    // visible, and its chunks are left untouched so existing citations remain valid.
     if (owned.status === 'published' && owned.published_at) {
-      return { module_id: owned.id, published_at: owned.published_at };
+      const [existing] = await tx
+        .select({ total: count() })
+        .from(materialChunks)
+        .where(eq(materialChunks.module_id, owned.id));
+      return {
+        module_id: owned.id,
+        published_at: owned.published_at,
+        chunk_count: existing?.total ?? 0,
+      };
     }
 
     const [objectives] = await tx
       .select({ total: count() })
       .from(moduleObjectives)
       .where(eq(moduleObjectives.module_id, owned.id));
-    const [sections] = await tx
+    const [sectionCounts] = await tx
       .select({
         total: count(),
         blank: sql<number>`count(*) FILTER (WHERE btrim(${moduleSections.content_markdown}) = '')::int`,
@@ -514,8 +527,8 @@ export async function publishModule(
     // the two request fields is this file's, because that is the shape `API-SPEC.md` §5 refuses in.
     const gaps = publicationGaps({
       objectives: objectives?.total ?? 0,
-      sections: sections?.total ?? 0,
-      blankSections: sections?.blank ?? 0,
+      sections: sectionCounts?.total ?? 0,
+      blankSections: sectionCounts?.blank ?? 0,
     });
     if (gaps.length > 0) {
       const fields: Record<string, string> = {};
@@ -525,20 +538,51 @@ export async function publishModule(
       throw new AppError('VALIDATION_FAILED', { fields });
     }
 
+    const [cp] =
+      owned.cp_mapping_id === null
+        ? []
+        : await tx
+            .select({ cp_code: cpMappings.cp_code })
+            .from(cpMappings)
+            .where(eq(cpMappings.id, owned.cp_mapping_id))
+            .limit(1);
+    const topicTag = topicTagForCpCode(cp?.cp_code);
+    const sectionRows = await tx
+      .select({
+        section_id: moduleSections.id,
+        heading: moduleSections.heading,
+        content_markdown: moduleSections.content_markdown,
+      })
+      .from(moduleSections)
+      .where(eq(moduleSections.module_id, owned.id))
+      .orderBy(asc(moduleSections.order_index));
+    const chunks = sectionRows.flatMap((section) =>
+      buildSectionChunks({
+        moduleId: owned.id,
+        sectionId: section.section_id,
+        heading: section.heading,
+        body: section.content_markdown,
+        topicTag,
+      }),
+    );
+
+    await tx.delete(materialChunks).where(eq(materialChunks.module_id, owned.id));
+    if (chunks.length > 0) await tx.insert(materialChunks).values(chunks);
+
     const publishedAt = owned.published_at ?? new Date();
     await tx
       .update(learningModules)
       .set({ status: 'published', published_at: publishedAt })
       .where(eq(learningModules.id, owned.id));
-    return { module_id: owned.id, published_at: publishedAt };
+    return { module_id: owned.id, published_at: publishedAt, chunk_count: chunks.length };
   });
 }
 
 /**
  * OP-LEARN-07: retiring a published module without deleting its content. A teacher may archive only
  * an authored module; an administrator may archive any. `published_at` stays, because republication
- * keeps the first date. The chunk deletion the contract couples to this transition arrives with
- * `material_chunks` in C02-05, the audit row with `audit_logs` (F-140, F-142).
+ * keeps the first date. The chunk rows are deleted in the same transaction (ADR-0006); the audit row
+ * still waits on `audit_logs` (F-142).
  */
 export async function archiveModule(headers: Headers, input: unknown): Promise<OkResult> {
   const actor = await requireRole(headers, 'teacher', 'admin');
@@ -561,12 +605,16 @@ export async function archiveModule(headers: Headers, input: unknown): Promise<O
       .for('update')
       .limit(1);
     if (!owned) throw new AppError('NOT_FOUND');
-    if (owned.status === 'archived') return { ok: true } as const;
+    if (owned.status === 'archived') {
+      await tx.delete(materialChunks).where(eq(materialChunks.module_id, owned.id));
+      return { ok: true } as const;
+    }
     if (owned.status !== 'published') {
       throw new AppError('CONFLICT', {
         fields: { module_id: 'Modul yang belum terbit tidak dapat diarsipkan.' },
       });
     }
+    await tx.delete(materialChunks).where(eq(materialChunks.module_id, owned.id));
     await tx
       .update(learningModules)
       .set({ status: 'archived' })

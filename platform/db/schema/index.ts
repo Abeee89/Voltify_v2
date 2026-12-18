@@ -47,6 +47,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  vector,
 } from 'drizzle-orm/pg-core';
 
 /** `citext` — case-insensitive text (`DATA-DICTIONARY.md` §2). Neon bundles the extension. */
@@ -618,5 +619,52 @@ export const learningEvents = pgTable(
       foreignColumns: [learningModules.id],
       name: 'learning_events_module_id_fkey',
     }).onDelete('set null'),
+  ],
+);
+
+// --- material_chunks (DATA-DICTIONARY.md §7; ADR-0006) -----------------------
+
+/*
+ * The retrieval corpus written at publication and emptied on archive (ADR-0006). M02 creates the
+ * table because `publishModule`/`archiveModule` own its transaction; M04 owns retrieval and the
+ * embedding model. `embedding` is nullable in M02 because `BLK-003` has not selected a provider
+ * yet (F-161) — the column is `vector(1536)` and M04 fills it during re-publication.
+ */
+export const materialChunks = pgTable(
+  'material_chunks',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    module_id: uuid('module_id').notNull(),
+    section_id: uuid('section_id').notNull(),
+    chunk_index: integer('chunk_index').notNull(),
+    heading_path: text('heading_path').notNull(),
+    topic_tag: text('topic_tag').notNull(),
+    content: text('content').notNull(),
+    token_count: integer('token_count').notNull(),
+    embedding: vector('embedding', { dimensions: 1536 }),
+  },
+  (table) => [
+    uniqueIndex('material_chunks_section_index_key').on(
+      table.section_id,
+      table.chunk_index,
+    ),
+    index('material_chunks_module_idx').on(table.module_id),
+    index('material_chunks_embedding_idx')
+      .using('hnsw', sql`${table.embedding} vector_cosine_ops`)
+      .with({ m: 16, ef_construction: 64 }),
+    check(
+      'material_chunks_positive_index_and_size',
+      sql`${table.chunk_index} >= 0 AND ${table.token_count} > 0`,
+    ),
+    foreignKey({
+      columns: [table.module_id],
+      foreignColumns: [learningModules.id],
+      name: 'material_chunks_module_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.section_id],
+      foreignColumns: [moduleSections.id],
+      name: 'material_chunks_section_id_fkey',
+    }).onDelete('cascade'),
   ],
 );
