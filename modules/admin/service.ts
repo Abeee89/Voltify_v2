@@ -545,3 +545,37 @@ export async function listCpOptions(
     .where(eq(cpMappings.subject_id, subjectId))
     .orderBy(asc(cpMappings.cp_code));
 }
+
+/** One CP row as the reading view shows it (`FR-LEARN-002`). */
+export interface CpReference {
+  readonly cp_mapping_id: string;
+  readonly cp_code: string;
+  readonly element: string;
+  readonly statement: string;
+  readonly validation_status: ValidationStatus;
+}
+
+/**
+ * The CP row a published module references. The learning service has already checked that the
+ * module is reachable by the calling student, so this read only resolves the identifier the module
+ * carries; `cp_mappings` stays owned by this module, and the student page never joins it.
+ */
+export async function getCpReference(
+  headers: Headers,
+  cpMappingId: string,
+): Promise<CpReference | null> {
+  await requireRole(headers, 'student', 'teacher', 'admin');
+  if (!UUID_PATTERN.test(cpMappingId)) return null;
+  const [row] = await db
+    .select({
+      cp_mapping_id: cpMappings.id,
+      cp_code: cpMappings.cp_code,
+      element: cpMappings.element,
+      statement: cpMappings.statement,
+      validation_status: cpMappings.validation_status,
+    })
+    .from(cpMappings)
+    .where(eq(cpMappings.id, cpMappingId))
+    .limit(1);
+  return row ?? null;
+}

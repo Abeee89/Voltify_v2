@@ -1,5 +1,6 @@
 import type * as React from 'react';
 import { cn } from '@/components/ui/cn';
+import { Formula } from '@/components/learning/formula';
 import { sanitizeSectionBody } from '@/modules/learning/schema';
 
 /**
@@ -15,8 +16,9 @@ import { sanitizeSectionBody } from '@/modules/learning/schema';
  *   schema enforces on write (`SEC-VAL-03`), enforced again on the way out;
  * - the subset is declared, not implied. Headings (`#` renders as `h2`, because a page already has
  *   its own `h1`), paragraphs, ordered and unordered lists, fenced code, horizontal rules, bold,
- *   italic, inline code and inline links are rendered; a table, an image, a nested list or a raw
- *   HTML block is not, and prints as its own source text (F-151 records that gap).
+ *   italic, inline code, inline links and TeX math (`$…$` inline, `$$…$$` as a display block) are
+ *   rendered; a table, an image, a nested list or a raw HTML block is not, and prints as its own
+ *   source text (F-151 records that gap).
  *
  * A single newline inside a paragraph is a line break rather than a soft wrap: the material of this
  * platform is written line by line in a textarea, where the author expects the line they typed.
@@ -32,7 +34,12 @@ const LIST_ITEM_PATTERN = /^\s*(?:([-*+])|(\d+)[.)])\s+(.*)$/;
 const RULE_PATTERN = /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/;
 const FENCE_PATTERN = /^\s*```/;
 /** One token of inline formatting, scanned left to right in this order. */
-const INLINE_PATTERN = /(\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]\n]+\]\([^)\s]+\)|\*[^*\n]+\*)/g;
+const INLINE_PATTERN =
+  /(\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]\n]+\]\([^)\s]+\)|\$[^$\n]+\$|\*[^*\n]+\*)/g;
+/** A display formula on one line: `$$…$$`. */
+const SINGLE_LINE_MATH_PATTERN = /^\s*\$\$([\s\S]+)\$\$\s*$/;
+/** The fence of a multi-line display formula. */
+const MATH_FENCE_PATTERN = /^\s*\$\$\s*$/;
 /** A destination that cannot execute script: absolute HTTP, site-relative, fragment or mail. */
 const SAFE_DESTINATION_PATTERN = /^(?:https?:\/\/|\/|#|mailto:)/i;
 
@@ -41,7 +48,8 @@ type Block =
   | { readonly kind: 'paragraph'; readonly text: string }
   | { readonly kind: 'list'; readonly ordered: boolean; readonly items: readonly string[] }
   | { readonly kind: 'code'; readonly text: string }
-  | { readonly kind: 'rule' };
+  | { readonly kind: 'rule' }
+  | { readonly kind: 'math'; readonly text: string };
 
 const HEADING_COMPONENTS = { 2: 'h2', 3: 'h3', 4: 'h4', 5: 'h5', 6: 'h6' } as const;
 
@@ -83,6 +91,26 @@ function parseBlocks(source: string): readonly Block[] {
         index += 1;
       }
       blocks.push({ kind: 'code', text: code.join('\n') });
+      continue;
+    }
+    if (MATH_FENCE_PATTERN.test(line)) {
+      flushParagraph();
+      flushList();
+      const math: string[] = [];
+      index += 1;
+      while (index < lines.length && !MATH_FENCE_PATTERN.test(lines[index] ?? '')) {
+        math.push(lines[index] ?? '');
+        index += 1;
+      }
+      blocks.push({ kind: 'math', text: math.join('\n') });
+      continue;
+    }
+
+    const singleLineMath = SINGLE_LINE_MATH_PATTERN.exec(line);
+    if (singleLineMath !== null) {
+      flushParagraph();
+      flushList();
+      blocks.push({ kind: 'math', text: singleLineMath[1] ?? '' });
       continue;
     }
 
@@ -142,7 +170,7 @@ function textRun(value: string, keyPrefix: string): React.ReactNode[] {
     );
 }
 
-/** One line of a block: the four inline forms above, everything else left as text. */
+/** One line of a block: the inline forms above, everything else left as text. */
 function inline(text: string, keyPrefix: string): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
   let cursor = 0;
@@ -167,6 +195,8 @@ function inline(text: string, keyPrefix: string): React.ReactNode[] {
           {token.slice(1, -1)}
         </code>,
       );
+    } else if (token.startsWith('$')) {
+      nodes.push(<Formula key={key} source={token.slice(1, -1)} />);
     } else if (token.startsWith('[')) {
       const labelEnd = token.indexOf('](');
       const label = token.slice(1, labelEnd);
@@ -234,6 +264,8 @@ function renderBlock(block: Block, index: number): React.ReactNode {
       );
     case 'rule':
       return <hr key={key} className="border-border-subtle" />;
+    case 'math':
+      return <Formula key={key} source={block.text} display className="my-2" />;
   }
 }
 

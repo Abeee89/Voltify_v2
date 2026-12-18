@@ -62,13 +62,19 @@ no database, no AI, no `fetch`.
 | Surface | Path / component | Contract |
 | :--- | :--- | :--- |
 | Simulation page | `app/siswa/simulasi/[simId]` | `RD-SIM-01` view model: engine version, clamped defaults; 404 when disabled or not enrolled |
-| Module embed | `components/simulation/SimulationHarness` (`CMP-39`) | Inline instance; parameter state survives the transition to the full view (`FR-LEARN-004`) |
+| Module embed | `components/simulation/SimulationEmbed` (`CMP-84`, M02 mount) → `components/simulation/SimulationHarness` (`CMP-39`, M03) | M02 renders one mount per `module_simulation_links` row with `data-testid="simulation-embed"` and the deep link `/siswa/simulasi/<simId>`; the harness replaces the mount when its catalog lands (`F-138`). Parameter state lives in the URL query string and survives the transition; the snapshot is ≤ 8 KB (`SNAPSHOT_MAX_BYTES`) and computed by the engine, never by the paragraph |
 | Scene | `components/simulation/*Scene` (`CMP-40`) | SVG, `role="img"`, description names current values |
 | Controls | `CMP-41` `ParameterControl` over `CMP-09` | Native slider/stepper/select, keyboard operable |
 | Formula panel | `CMP-42` `FormulaPanel` | `dl` rows from the engine trace |
 | Mode switch | `CMP-43` `ModeSwitch` | safe / K3, active mode stated in text |
 | Hazard overlay | `CMP-44` `HazardOverlay` | Burnout, trip, overheat; announced once as text |
 | Version chip | `CMP-45` `EngineVersionChip` | Engine version in the header |
+
+The M02 mount is the contract boundary: the reading view does not compute, persist or validate
+simulation state. M03 C03-05 must render `SimulationHarness` inside the same slot, keep
+`/siswa/simulasi/<simId>` addressable, and carry the same parameter values through the
+transition. E-203 stays `BLOCKED` until that chapter lands; its unit-level mount contract is
+U-209.
 
 ## 5. Module and Curriculum Links
 

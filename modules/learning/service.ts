@@ -1,7 +1,12 @@
 import 'server-only';
 import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/platform/db/client';
-import { learningModules, moduleObjectives, moduleSections } from '@/platform/db/schema';
+import {
+  learningModules,
+  moduleObjectives,
+  moduleSections,
+  moduleSimulationLinks,
+} from '@/platform/db/schema';
 import { AppError, isAppError } from '@/platform/errors/app-error';
 import { enrolledSubjectIds, taughtSubjectIds } from '@/modules/classes';
 import { requireRole, type Actor } from '@/modules/identity';
@@ -617,6 +622,7 @@ async function requireReachableSubject(studentId: string, subjectId: string): Pr
 
 export interface StudentModuleSummary {
   readonly module_id: string;
+  readonly subject_id: string;
   readonly title: string;
   readonly summary: string | null;
   readonly order_index: number;
@@ -661,6 +667,7 @@ export async function listModulesForStudent(
       : [
           {
             module_id: row.module_id,
+            subject_id: row.subject_id,
             title: row.title,
             summary: row.summary,
             order_index: row.order_index,
@@ -687,8 +694,19 @@ export interface StudentSection {
   readonly content_type: SectionContentType;
 }
 
+/**
+ * One simulation the author linked to a module. The link table carries no title because the
+ * `simulations` catalog belongs to M03 (`F-138`); the embed mount receives the identifier and the
+ * full simulation page resolves the catalog there.
+ */
+export interface StudentSimulationLink {
+  readonly simulation_id: string;
+  readonly order_index: number;
+}
+
 export interface StudentModule {
   readonly module_id: string;
+  readonly subject_id: string;
   readonly title: string;
   readonly summary: string | null;
   readonly cp_mapping_id: string | null;
@@ -696,6 +714,7 @@ export interface StudentModule {
   readonly published_at: Date;
   readonly objectives: readonly StudentObjective[];
   readonly sections: readonly StudentSection[];
+  readonly simulations: readonly StudentSimulationLink[];
 }
 
 /**
@@ -725,7 +744,7 @@ export async function getModuleForStudent(
   if (!owned || owned.published_at === null) throw new AppError('NOT_FOUND');
   await requireReachableSubject(actor.userId, owned.subject_id);
 
-  const [objectives, sections] = await Promise.all([
+  const [objectives, sections, simulations] = await Promise.all([
     db
       .select({
         objective_id: moduleObjectives.id,
@@ -748,10 +767,19 @@ export async function getModuleForStudent(
       .from(moduleSections)
       .where(eq(moduleSections.module_id, owned.module_id))
       .orderBy(asc(moduleSections.order_index)),
+    db
+      .select({
+        simulation_id: moduleSimulationLinks.simulation_id,
+        order_index: moduleSimulationLinks.order_index,
+      })
+      .from(moduleSimulationLinks)
+      .where(eq(moduleSimulationLinks.module_id, owned.module_id))
+      .orderBy(asc(moduleSimulationLinks.order_index)),
   ]);
 
   return {
     module_id: owned.module_id,
+    subject_id: owned.subject_id,
     title: owned.title,
     summary: owned.summary,
     cp_mapping_id: owned.cp_mapping_id,
@@ -759,6 +787,7 @@ export async function getModuleForStudent(
     published_at: owned.published_at,
     objectives,
     sections,
+    simulations,
   };
 }
 

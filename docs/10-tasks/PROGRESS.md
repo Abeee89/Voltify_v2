@@ -13,7 +13,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | :--- | :--- | :--- | :--- |
 | M00 | IN PROGRESS — C00-01..C00-03 implemented 2026-12-14 | milestone closure: prompt 14 → G11 | G10 (M00) record still OPEN in §2 |
 | M01 | IN PROGRESS — C01-01..C01-05 implemented 2026-12-14 (C01-04 on 2026-12-15, C01-05 on 2026-12-16); every chapter of `CHAPTER-MAP.md` is built | milestone closure: the M01 test and completion reports, then G2 | CI skips the identity, class and admin integration rows because the pipeline carries no database secret (KI-1); `AC-08` waits on the human |
-| M02 | IN PROGRESS — C02-01, C02-02 and C02-03 implemented 2026-12-16 (3 of 5 chapters) | chapter C02-04 (student reading view, multimedia, completion once) | `DATABASE_URL` absent, so `0003_noisy_blue_blade` is generated but unapplied, the M02 integration rows and E-201 are skipped and no page could be rendered (KI-2) |
+| M02 | IN PROGRESS — C02-01..C02-03 implemented 2026-12-16, C02-04 on 2026-12-18 (4 of 5 chapters) | chapter C02-05 (RAG chunking at publication + six seeds) | `DATABASE_URL` absent, so `0003_noisy_blue_blade` and `0004_square_satana` are generated but unapplied, the M02 integration rows and E-201..E-203 are skipped and no page could be rendered (KI-2); E-203 also waits on the M03 catalog (F-138) and the assessment link on M05 (F-145) |
 | M03 | DONE (engine chapters) — UI chapters deferred | engine + harness chapters accepted at G4 (signoff 2026-12-07); C03-03..C03-05 move with the M00 scaffold | M00 C00-01 scaffold for the UI chapters |
 | M04 | NOT STARTED | prompt 9 plan after G9 | G9; `BLK-003` for production provider |
 | M05 | NOT STARTED | prompt 9 plan after G9 | G9 |
@@ -276,6 +276,31 @@ Findings: the §11-only "subject teacher" branch (F-149), the frozen set's missi
 reordering against UF-09's drag handle (F-152) and the C02-02 report's C02-03 mislabel (F-153).
 Report: `docs/13-reports/C02-03-MODULE-AUTHORING-REPORT.md`.
 
+**C02-04 (student reading view + completion)** — the C02-04 build prompt carried the same unfilled
+placeholder on 2026-12-18, so the chapter was taken from `CHAPTER-MAP.md` §1 row C02-04, its §2
+boundary row and `TASK-BREAKDOWN.md` rows T02-005..T02-008. The schema gained `student_progress` and
+`learning_events` with the `progress_status`/`event_type` enums and migration `0004_square_satana`;
+`modules/analytics/{schema,service,index}.ts` carries the pure `planModuleCompletion` (U-205) and
+`completeModule` (role + Zod, `getModuleSequence` last-section guard, `FOR UPDATE` /
+`onConflictDoNothing` once-only transaction, first-writer-only `module_complete` event). The
+reading page `/siswa/modul/[moduleId]` renders the section rail (`?bagian`), objectives, CP row with
+the provisional marker, CMP-34 content, KaTeX formulas (CMP-35 on installed `katex@0.19.1`),
+inline SVG diagrams, simulation mounts and deep links, forward/backward paging, the last-section
+completion panel and a post-completion next-module card; `/siswa` carries progress module cards and
+`/siswa/modul` lists every reachable published module, under a new student shell. The assessment
+link is not rendered because `assessments` and the topic tag are M05 (F-145), and the simulation
+harness is not faked because its catalog is M03 (F-138); the chapter renders CMP-84's mount surface
+and the stable `/siswa/simulasi/<id>` contract instead. Evidence: typecheck clean, lint 0 problems,
+37 files / 268 unit tests green (254 before; U-205 5, U-207 4, U-208 3, U-209 2), `npm run
+test:integration` 2 files / 4 tests green with 7 files / 48 skipped (I-208's five scenarios written
+and self-skipping without credentials, KI-2), `npm run db:generate` no schema change, `npx
+drizzle-kit check` green, `npm run build` PASS with placeholder values, `npx playwright test --list`
+18 matches; E-202 is written and self-skips without a seeded branch, E-203 is `BLOCKED` by F-138.
+Findings: KaTeX installed to satisfy the already-adopted stack (F-154), no completion-specific
+operation or 60/min counter (F-155), the M03 harness gap (F-156), the M05 assessment gap (F-157),
+the M08 `in_progress`/`reading_seconds` projection (F-158) and the new component ids CMP-84..87
+(F-159). Report: `docs/13-reports/C02-04-STUDENT-READING-REPORT.md`.
+
 ## 4. Next Actions
 
 1. Close M01: write the milestone test and completion reports from the green evidence of
@@ -293,15 +318,18 @@ Report: `docs/13-reports/C02-03-MODULE-AUTHORING-REPORT.md`.
 5. M03 follow-up, now unblocked by C00-01: implement C03-03..C03-05 (page shell, scene components,
    controls, formula panel, modes, hazard overlay, version chip), re-open the deferred tasks, then run
    the e2e and frame-trace obligations.
-6. Apply `0003_noisy_blue_blade` to a disposable Neon branch and run the M02 integration and end-to-end
-   rows (KI-2), including I-206, I-207, the rendered `/admin/kurikulum` and both authoring pages,
-   then continue M02 with C02-04 (the student reading view, multimedia, rail navigation and
-   completion once). C02-02's report §7 items 2 and C02-03's report §7 item 5 read C02-03 and the
-   master data differently from `CHAPTER-MAP.md` §1, which is F-153; no master-data chapter exists in
-   M02, and `subjects.is_active` is now served by `listSubjectOptions` for the surface that wants it.
+6. Apply `0003_noisy_blue_blade` and `0004_square_satana` to a disposable Neon branch and run the M02
+   integration and end-to-end rows (KI-2), including I-206..I-208, E-201..E-203, the rendered
+   `/admin/kurikulum`, both authoring pages and the student reading view. C02-02's report §7 items 2
+   and C02-03's report §7 item 5 read C02-03 and the master data differently from `CHAPTER-MAP.md`
+   §1, which is F-153; no master-data chapter exists in M02, and `subjects.is_active` is now served
+   by `listSubjectOptions` for the surface that wants it.
+7. Continue M02 with C02-05: `material_chunks` delete-then-insert on publish and delete on archive,
+   the six seed modules with provisional CP/TP rows, and the `learning_events` authoring-value
+   finding. T02-007/E-203 and T02-008 wait on M03 and M05 respectively (F-156, F-157).
 
 ---
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-16
+Last Updated: 2026-12-18

@@ -38,6 +38,7 @@ export {
   type StudentModule,
   type StudentModuleSummary,
   type StudentObjective,
+  type StudentSimulationLink,
   type StudentSection,
 } from './service';
 

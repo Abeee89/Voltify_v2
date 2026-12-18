@@ -1,7 +1,7 @@
 /*
  * Platform schema — M01 identity, roles and classes, M02 learning and CP mapping
  * (`docs/03-data/DATABASE-DESIGN.md` sections 2–4, 7; `DATABASE-CONSTRAINTS.md` sections 2–5;
- * `DATA-DICTIONARY.md` sections 2–5).
+ * `DATA-DICTIONARY.md` sections 2–5, and §8 for the analytics projection).
  *
  * Mapping decisions:
  * - `users.username_nisn` and `users.email` are `citext` — case-insensitive text
@@ -24,6 +24,10 @@
  * here without its `simulations` foreign key for that reason; the constraint of
  * `DATABASE-CONSTRAINTS.md` section 3 arrives with `simulations` in M03 chapter C03-05 (F-138).
  * Migrations are generated from this file by `npm run db:generate`.
+ *
+ * M02 also creates the analytics projection the student reading view writes: `student_progress`
+ * and `learning_events` (`DATA-DICTIONARY.md` §8, `DATABASE-CONSTRAINTS.md` §§2–5). They are
+ * written by `modules/analytics`, whose operation `OP-ANALYTICS-01` owns them.
  */
 
 import { desc, sql } from 'drizzle-orm';
@@ -36,6 +40,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   text,
@@ -58,6 +63,23 @@ const citextColumn = customType<{ data: string; driverData: string }>({
 });
 
 // --- Enumerations (DATABASE-CONSTRAINTS.md section 2) -----------------------
+export const progressStatus = pgEnum('progress_status', [
+  'not_started',
+  'in_progress',
+  'completed',
+]);
+
+/** The eight event types `OP-ANALYTICS-01` accepts (`DATABASE-CONSTRAINTS.md` §2). */
+export const eventType = pgEnum('event_type', [
+  'module_open',
+  'section_view',
+  'module_complete',
+  'simulation_interaction',
+  'tutor_question',
+  'assessment_start',
+  'assessment_submit',
+  'flashcard_review',
+]);
 
 export const userRole = pgEnum('user_role', ['admin', 'teacher', 'student']);
 export const userStatus = pgEnum('user_status', ['active', 'inactive', 'reset_required']);
@@ -514,6 +536,87 @@ export const moduleSimulationLinks = pgTable(
       columns: [table.objective_id],
       foreignColumns: [moduleObjectives.id],
       name: 'module_simulation_links_objective_id_fkey',
+    }).onDelete('set null'),
+  ],
+);
+
+// --- student_progress (DATA-DICTIONARY.md section 8) ------------------------
+
+export const studentProgress = pgTable(
+  'student_progress',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    student_id: uuid('student_id').notNull(),
+    module_id: uuid('module_id').notNull(),
+    status: progressStatus('status').notNull().default('not_started'),
+    reading_seconds: integer('reading_seconds').notNull().default(0),
+    first_opened_at: timestamp('first_opened_at', { withTimezone: true }),
+    completed_at: timestamp('completed_at', { withTimezone: true }),
+  },
+  (table) => [
+    /*
+     * `student_progress_key` of `DATABASE-CONSTRAINTS.md` §4 is the atomic completion guard: one
+     * row per student and module, so a second completion can never create a second completion
+     * timestamp.
+     */
+    uniqueIndex('student_progress_key').on(table.student_id, table.module_id),
+    index('progress_student_idx').on(table.student_id, table.status),
+    index('progress_module_idx').on(table.module_id, table.status),
+    check('student_progress_non_negative_reading', sql`${table.reading_seconds} >= 0`),
+    check(
+      'student_progress_completed_carries_date',
+      sql`${table.status} <> 'completed' OR ${table.completed_at} IS NOT NULL`,
+    ),
+    foreignKey({
+      columns: [table.student_id],
+      foreignColumns: [users.id],
+      name: 'student_progress_student_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.module_id],
+      foreignColumns: [learningModules.id],
+      name: 'student_progress_module_id_fkey',
+    }).onDelete('cascade'),
+  ],
+);
+
+// --- learning_events (DATA-DICTIONARY.md section 8) -------------------------
+
+export const learningEvents = pgTable(
+  'learning_events',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    student_id: uuid('student_id').notNull(),
+    class_id: uuid('class_id'),
+    module_id: uuid('module_id'),
+    simulation_key: text('simulation_key'),
+    event_type: eventType('event_type').notNull(),
+    duration_seconds: integer('duration_seconds'),
+    payload: jsonb('payload').notNull().default({}),
+    occurred_at: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('events_student_time_idx').on(table.student_id, desc(table.occurred_at)),
+    index('events_class_type_idx').on(table.class_id, table.event_type, desc(table.occurred_at)),
+    index('events_purge_idx').on(table.occurred_at),
+    check(
+      'learning_events_non_negative_duration',
+      sql`${table.duration_seconds} IS NULL OR ${table.duration_seconds} >= 0`,
+    ),
+    foreignKey({
+      columns: [table.student_id],
+      foreignColumns: [users.id],
+      name: 'learning_events_student_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.class_id],
+      foreignColumns: [classes.id],
+      name: 'learning_events_class_id_fkey',
+    }).onDelete('set null'),
+    foreignKey({
+      columns: [table.module_id],
+      foreignColumns: [learningModules.id],
+      name: 'learning_events_module_id_fkey',
     }).onDelete('set null'),
   ],
 );

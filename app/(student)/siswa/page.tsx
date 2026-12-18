@@ -1,65 +1,109 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { headers } from 'next/headers';
-import { signOutAction } from '@/app/(public)/actions';
 import { requirePageActor } from '@/app/(public)/_lib/visitor';
-import { SignOutButton } from '@/components/auth/sign-out-button';
+import { ModuleCard } from '@/components/learning/module-card';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { listModuleProgress } from '@/modules/analytics';
 import { listOwnEnrollments } from '@/modules/classes';
+import { listModulesForStudent } from '@/modules/learning';
 
 export const metadata: Metadata = { title: 'Beranda siswa - E-Learning Dasar Listrik' };
 
 /**
- * The student home of M01: the shell the student sign-in answers with (`USER-FLOW.md` UF-01 step 3)
- * and the surface `RD-CLASS-02` is read through.
+ * The student home (`RD-CLASS-02`, `USER-FLOW.md` UF-02 step 5 and UF-03 step 1).
  *
- * It shows the classes the student is enrolled in and, when there are none, the empty state of
- * UF-02 step 1, which names the class code and links to `/gabung` - the leg the sign-in journey
- * needs before it can join anything. Modules, simulations and assessments belong to their own
- * milestones and are not a part of this shell.
+ * It shows the classes the student is enrolled in, the empty state of UF-02 when there are none,
+ * and the published modules of every reachable subject. A module card carries the reader's
+ * progress; a completed module is 100%, every other state is the start of the reading view, which
+ * has the exact section bar.
  */
 export default async function StudentHomePage() {
   await requirePageActor('student');
-  const enrollments = await listOwnEnrollments(await headers());
+  const requestHeaders = await headers();
+  const [enrollments, modules, progress] = await Promise.all([
+    listOwnEnrollments(requestHeaders),
+    listModulesForStudent(requestHeaders),
+    listModuleProgress(requestHeaders),
+  ]);
+  const progressByModule = new Map(progress.items.map((row) => [row.module_id, row]));
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-(--page-max) flex-col gap-8 px-4 py-8 md:px-6 md:py-10 xl:px-10">
-      <header className="flex flex-wrap items-center justify-between gap-4">
+    <div className="flex flex-col gap-8">
+      <header className="flex flex-col gap-2">
         <h1 className="text-h1 text-text">Beranda siswa</h1>
-        <SignOutButton action={signOutAction} />
+        <p className="max-w-(--measure-max) text-body text-text-muted">
+          Kelas yang Anda ikuti dan modul yang dapat Anda baca.
+        </p>
       </header>
-      <main className="flex-1">
-        <Card variant="raised" className="max-w-(--measure-max)">
-          <CardHeader>
-            <h2 className="text-h2 text-text">Kelas saya</h2>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            {enrollments.length === 0 ? (
-              <>
-                <p className="text-body text-text-muted">
-                  Anda belum tergabung di kelas mana pun. Minta kode kelas kepada guru Anda, lalu
-                  masukkan kode itu di halaman gabung kelas.
-                </p>
-                <div>
-                  <Button asChild>
-                    <Link href="/gabung">Gabung kelas</Link>
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {enrollments.map((enrollment) => (
-                  <li key={enrollment.class_id} className="text-body text-text">
-                    {enrollment.class_name}
-                    <span className="text-body text-text-muted"> - {enrollment.teacher_name}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-      </main>
+
+      <Card variant="raised" className="max-w-(--measure-max)">
+        <CardHeader>
+          <h2 className="text-h2 text-text">Kelas saya</h2>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {enrollments.length === 0 ? (
+            <>
+              <p className="text-body text-text-muted">
+                Anda belum tergabung di kelas mana pun. Minta kode kelas kepada guru Anda, lalu
+                masukkan kode itu di halaman gabung kelas.
+              </p>
+              <div>
+                <Button asChild>
+                  <Link href="/gabung">Gabung kelas</Link>
+                </Button>
+              </div>
+            </>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {enrollments.map((enrollment) => (
+                <li key={enrollment.class_id} className="text-body text-text">
+                  {enrollment.class_name}
+                  <span className="text-body text-text-muted"> - {enrollment.teacher_name}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      <section aria-labelledby="student-modules-heading" className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="student-modules-heading" className="text-h2 text-text">
+            Modul
+          </h2>
+          <Button asChild variant="secondary" size="sm">
+            <Link href="/siswa/modul">Lihat semua modul</Link>
+          </Button>
+        </div>
+        {modules.items.length === 0 ? (
+          <p className="max-w-(--measure-max) text-body text-text-muted">
+            Belum ada modul terbit pada mata pelajaran yang Anda ikuti. Modul akan muncul di sini
+            setelah guru menerbitkannya.
+          </p>
+        ) : (
+          <ul className="grid gap-4 md:grid-cols-2">
+            {modules.items.slice(0, 4).map((module) => {
+              const row = progressByModule.get(module.module_id);
+              const state = row?.status ?? 'not_started';
+              return (
+                <li key={module.module_id}>
+                  <ModuleCard
+                    href={`/siswa/modul/${module.module_id}`}
+                    title={module.title}
+                    summary={module.summary}
+                    meta={`Modul ${module.order_index}`}
+                    status="published"
+                    variant="student"
+                    progress={{ state, percent: state === 'completed' ? 100 : 0 }}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

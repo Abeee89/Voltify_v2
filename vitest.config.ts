@@ -13,6 +13,9 @@ export default defineConfig({
     environment: 'node',
     include: ['tests/**/*.test.{ts,tsx}'],
     restoreMocks: true,
+    // U-311 spawns ten fresh Node processes; under a full parallel run the 5 s default is
+    // occasionally exceeded on a loaded machine, without any divergence in the compared bytes.
+    testTimeout: 15_000,
   },
   resolve: {
     alias: [

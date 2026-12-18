@@ -1,4 +1,5 @@
 import { COGNITIVE_LEVELS, SECTION_CONTENT_TYPES } from '@/modules/learning/schema';
+import type { ProgressStatus } from '@/modules/analytics/schema';
 import type { SelectOption } from '@/components/ui/select';
 
 /*
@@ -52,6 +53,20 @@ export const MODULE_STATUS_CLASSES = {
   published: 'bg-success-soft text-success',
   archived: 'bg-surface-muted text-text-muted',
 } as const;
+
+/** The words `student_progress.status` shows as, on a card and in the reading header. */
+export const PROGRESS_LABELS: Record<ProgressStatus, string> = {
+  not_started: 'Belum dimulai',
+  in_progress: 'Sedang dipelajari',
+  completed: 'Selesai',
+};
+
+/** The tone of a progress chip: the word carries the meaning, the colour only repeats it. */
+export const PROGRESS_CLASSES: Record<ProgressStatus, string> = {
+  not_started: 'bg-surface-muted text-text-muted',
+  in_progress: 'bg-primary-soft text-primary',
+  completed: 'bg-success-soft text-success',
+};
 
 /**
  * A publication date in the school's time zone, so the server's own zone cannot shift the day a

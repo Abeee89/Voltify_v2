@@ -95,3 +95,28 @@ describe('MarkdownRenderer (U-206)', () => {
     expect(render('   \n\n')).toContain('Belum ada isi.');
   });
 });
+describe('MarkdownRenderer math (U-207)', () => {
+  it('renders an inline formula as KaTeX with MathML, not as dollar text', () => {
+    const html = render('Tegangan $V = I \\times R$ pada resistor.');
+    expect(html).toContain('class="katex"');
+    expect(html).toContain('<math');
+    expect(html).not.toContain('$V = I');
+  });
+
+  it('renders a display formula from a single line and from a fenced block', () => {
+    expect(render('$$V = I \\times R$$')).toContain('katex-display');
+    expect(render('$$\nV = I \\times R\n$$')).toContain('katex-display');
+  });
+
+  it('renders a formula that KaTeX cannot parse as its error text instead of throwing', () => {
+    const html = render('$\\frac{1}{$');
+    expect(html).toContain('frac');
+    expect(html).toContain('katex-error');
+    expect(html).toContain('ParseError');
+  });
+
+  it('does not trust a formula command that could navigate', () => {
+    const html = render('$\\href{javascript:alert(1)}{klik}$');
+    expect(html).not.toContain('href="javascript:');
+  });
+});

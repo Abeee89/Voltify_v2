@@ -23,14 +23,15 @@ export {
 } from './service';
 
 // --- Read surfaces (RD-ADMIN-01's curriculum page, RD-LEARN-02's pickers) ----
-
 export {
   listCpMappings,
   listCpOptions,
+  getCpReference,
   listSubjectOptions,
   type CpMappingEntry,
   type CpMappingSubject,
   type CpOption,
+  type CpReference,
   type SubjectOption,
 } from './service';
 
