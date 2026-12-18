@@ -6,7 +6,7 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C03-01] - [Engine core: `units`, `tables`, `types`, clamp, snapshot].
+Implement [C03-02] - [Per-simulation engines: eight catalog keys + Kirchhoff and capacitor modes].
 
 
 
