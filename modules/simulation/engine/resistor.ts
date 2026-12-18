@@ -6,6 +6,7 @@
 import {
   IEC_DIGITS,
   IEC_MULTIPLIER,
+  IEC_TEMPCO,
   IEC_TOLERANCE,
 } from './tables.ts';
 import {
@@ -47,11 +48,13 @@ export function computeResistor(input: ResistorInput): ResistorResult {
   const bands = input.bands;
   assertDomain(bands.length >= 4 && bands.length <= 6, `band count ${bands.length} outside [4, 6]`);
 
-  // Value bands: all but the last two bands are digits (4-band: d d mult tol;
-  // 5-band: d d d mult tol; 6-band: d d d mult tol tempco).
-  const digits = bands.slice(0, -2);
-  const multiplierBand = bands[bands.length - 2];
-  const toleranceBand = bands[bands.length - 1];
+  // 4-band: d d mult tol; 5-band: d d d mult tol;
+  // 6-band: d d d mult tol tempco (T03-018).
+  const sixBand = bands.length === 6;
+  const digits = bands.slice(0, sixBand ? -3 : -2);
+  const multiplierBand = bands[bands.length - (sixBand ? 3 : 2)];
+  const toleranceBand = bands[bands.length - (sixBand ? 2 : 1)];
+  const tempcoBand = sixBand ? bands[bands.length - 1] : null;
 
   let value = 0;
   const digitText: string[] = [];
@@ -67,6 +70,10 @@ export function computeResistor(input: ResistorInput): ResistorResult {
 
   const tolerance = IEC_TOLERANCE[toleranceBand] ?? 5; // unspecified ring → ±5 % (gold)
   const toleranceAbs = (resistance * tolerance) / 100; // F-COD-TOL
+  const tempcoPpm = tempcoBand === null ? null : IEC_TEMPCO[tempcoBand] ?? null;
+  if (tempcoBand !== null) {
+    assertDomain(tempcoPpm !== null, `band ${tempcoBand} is not a tempco band`);
+  }
 
   const iMax = Math.sqrt(input.powerRating / resistance); // F-COD-IMAX
   const power = (input.voltage * input.voltage) / resistance; // P = V²/R
@@ -81,9 +88,13 @@ export function computeResistor(input: ResistorInput): ResistorResult {
     toleranceAbs,
     iMax,
     power,
+    tempcoPpm,
     trace: [
       { id: 'F-COD-VAL', formula: 'R = (d₁d₂… · 10^multiplier) Ω', substitution: `${digitText.join('')} · 10^${multiplierText(multiplier!)}`, value: resistance, unit: 'Ω' },
       { id: 'F-COD-TOL', formula: 'Toleransi = ±tol %', substitution: `±${tolerance} %`, value: toleranceAbs, unit: 'Ω' },
+      ...(tempcoPpm !== null
+        ? [{ id: 'F-COD-TEMP' as const, formula: 'Koefisien suhu = ppm/K', substitution: `${tempcoPpm} ppm/K`, value: tempcoPpm, unit: 'ppm/K' }]
+        : []),
       { id: 'F-COD-IMAX', formula: 'I_max = √(P_rated / R)', substitution: `√(${input.powerRating} / ${resistance})`, value: iMax, unit: 'A' },
       { id: 'F-COD-VAL', formula: 'P = V² / R', substitution: `${input.voltage}² / ${resistance}`, value: power, unit: 'W' },
     ],

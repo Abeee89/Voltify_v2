@@ -58,6 +58,7 @@ export type FormulaId =
   | 'F-CAP-CHG' // Vc(t) = V0 * (1 - e^(-t/tau))
   | 'F-CAP-DIS' // Vc(t) = V0 * e^(-t/tau)
   | 'F-RANGE' // range-valid check
+  | 'F-COD-TEMP' // temperature coefficient from the sixth band
   | 'F-TRACE-LINE'; // wiring path trace
 
 // --- Trace row (formula panel source; UI standard §4) ---------------------
@@ -137,6 +138,7 @@ export interface ResistorResult extends SimFlags {
   iMax: number; // A, max safe current
   power: number; // W, dissipated
   trace: TraceRow[];
+  tempcoPpm: number | null; // ppm/K for a six-band resistor, null otherwise
 }
 
 export type CircuitTopology = 'series' | 'parallel' | 'mixed';

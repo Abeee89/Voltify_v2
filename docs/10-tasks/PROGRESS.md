@@ -14,7 +14,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | M00 | IN PROGRESS — C00-01..C00-03 implemented 2026-12-14 | milestone closure: prompt 14 → G11 | G10 (M00) record still OPEN in §2 |
 | M01 | IN PROGRESS — C01-01..C01-05 implemented 2026-12-14 (C01-04 on 2026-12-15, C01-05 on 2026-12-16); every chapter of `CHAPTER-MAP.md` is built | milestone closure: the M01 test and completion reports, then G2 | CI skips the identity, class and admin integration rows because the pipeline carries no database secret (KI-1); `AC-08` waits on the human |
 | M02 | IN PROGRESS — C02-01..C02-05 implemented 2026-12-16/18 (5 of 5 chapters; closure evidence and the human gate remain) | M02 test and completion reports, then G11/G2 as the roadmap requires | `DATABASE_URL` absent, so `0003_noisy_blue_blade`, `0004_square_satana` and `0005_nebulous_nightmare` are generated but unapplied, the M02 integration rows and E-201..E-203 are skipped and no page could be rendered (KI-2); E-203 also waits on the M03 catalog (F-138), the assessment link on M05 (F-145), the embedding on M04 (F-161) and the simulation-link rows on M03 (F-162) |
-| M03 | DONE (engine chapters) — UI chapters deferred | engine + harness chapters accepted at G4 (signoff 2026-12-07); C03-03..C03-05 move with the M00 scaffold | M00 C00-01 scaffold for the UI chapters |
+| M03 | IN PROGRESS — C03-01/C03-02 accepted at G4 2026-12-07; C03-03 implemented 2026-12-19 | C03-04 meter/wiring surfaces and C03-05 catalog/`OP-SIM-01`, then the M03 test and completion reports | C03-04/C03-05 remain; E-301..E-304 and the frame trace are NOT RUN without a seeded database (KI-2); T03-016 needs Playwright/Android emulation |
 | M04 | NOT STARTED | prompt 9 plan after G9 | G9; `BLK-003` for production provider |
 | M05 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M06 | NOT STARTED | prompt 9 plan after G9 | G9; `BLK-002` for corpus |
@@ -319,6 +319,27 @@ matches. Findings: F-140 closed; no authoring `learning_events` value (F-160), n
 and the M02/M04 table split (F-161), simulation links deferred to M03 (F-162) and the interim seed
 parser (F-163). Report: `docs/13-reports/C02-05-RAG-CHUNKING-SEEDS-REPORT.md`.
 
+**C03-03 (Simulation UI)** — the chapter added the pure `modules/simulation/registry.ts` (eight
+architecture keys, six available modes, meter/wiring disabled for C03-04), the shared
+`engine/version.ts`, the T03-018 engine corrections (six-band resistor parse and `tempcoPpm`,
+per-mode `METER_RANGES` clamp, protection `reset` passthrough), and the UI under
+`components/simulation/`: `SimulationHarness`, `ParameterControl`, `FormulaPanel`, `ModeSwitch`,
+`HazardOverlay`, `VersionChip`, `LiveRegion` and six SVG scenes. The student page
+`/siswa/simulasi/[simId]` guards with `requirePageActor('student')`, resolves the catalog entry
+and renders the harness; unknown keys reach `not-found.tsx`. The harness clamps URL/deep-link
+values, writes the current parameters with `history.replaceState`, publishes throttled live-region
+messages and reveals the K3 hazard overlay from the engine's own flags. Animation is SVG
+`animateMotion`/CSS only because `motion` is not in the lockfile (F-164); the circuit engine has
+no `overheated` flag (F-165) and there is no catalog index route (F-166).
+Evidence: typecheck clean, lint 0 problems, 44 files / 291 unit tests green (39/273 before;
+`tests/unit/simulation` adds five files / 18 cases, including U-313/U-317 and U-314..U-316/U-318),
+`npx vitest run tests/unit/simulation tests/unit/engine` 18 files / 99 tests green,
+`npm run test:integration` 2 files / 4 passed with 8 files / 53 skipped (KI-2), `npm run build`
+PASS with placeholder values (`.next/BUILD_ID` `Dvke9MkuMAr7t-T3uYudB`), `npx playwright test --list`
+22 matches in 7 files; E-301..E-304 written in `tests/e2e/simulation/simulation-ui.spec.ts`
+and NOT RUN without a seeded database. Report:
+`docs/13-reports/C03-03-SIMULATION-UI-REPORT.md`.
+
 ## 4. Next Actions
 
 1. Close M01: write the milestone test and completion reports from the green evidence of
@@ -333,9 +354,10 @@ parser (F-163). Report: `docs/13-reports/C02-05-RAG-CHUNKING-SEEDS-REPORT.md`.
    (F-137) — together with the rate-limit backing store (F-124).
 4. Close M00 with prompt 14 → G11 (all three chapters implemented; the first push turns `AC-06` from
    PARTIAL to PASS).
-5. M03 follow-up, now unblocked by C00-01: implement C03-03..C03-05 (page shell, scene components,
-   controls, formula panel, modes, hazard overlay, version chip), re-open the deferred tasks, then run
-   the e2e and frame-trace obligations.
+5. M03 C03-03 is implemented 2026-12-19 (page shell, scenes, controls, formula panel, modes, hazard
+   overlay, version chip); C03-04 (meter/wiring surfaces) and C03-05 (catalog, `OP-SIM-01`/`RD-SIM-01`,
+   seed, frame trace) remain, then the M03 test and completion reports. E-301..E-304 still need a
+   seeded disposable branch (KI-2).
 6. Apply `0003_noisy_blue_blade`, `0004_square_satana` and `0005_nebulous_nightmare` to a disposable
    Neon branch, run `npm run db:seed:reference` and `npm run db:seed:demo`, then run the M02
    integration and end-to-end rows (KI-2): I-204/I-205 and I-206..I-208, E-201..E-203, the six
@@ -353,4 +375,4 @@ parser (F-163). Report: `docs/13-reports/C02-05-RAG-CHUNKING-SEEDS-REPORT.md`.
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-18
+Last Updated: 2026-12-19

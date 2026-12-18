@@ -8,6 +8,7 @@ import {
   CABLE_SECTIONS,
   MCB_RATINGS,
 } from '../engine/tables.ts';
+import { METER_RANGES } from '../engine/meter.ts';
 import type {
   BandSet,
   CableInput,
@@ -189,7 +190,6 @@ export function clampMeter(raw: Partial<MeterInput>): ClampResult<MeterInput> {
   const mode = METER_MODES.includes(raw.mode as (typeof METER_MODES)[number])
     ? raw.mode as MeterInput['mode']
     : 'vdc';
-  const rangeIndex = Math.max(0, Math.min(9, Math.round(raw.rangeIndex ?? 0)));
   const probeError = (['none', 'voltage_in_ohm', 'current_in_parallel', 'ohms_in_live'] as const)
     .includes(raw.probeError as never)
     ? raw.probeError as MeterInput['probeError']
@@ -198,6 +198,13 @@ export function clampMeter(raw: Partial<MeterInput>): ClampResult<MeterInput> {
     raw as Numeric<MeterInput>,
     BOUNDARIES['meter-reading'] as never,
   );
+  const maxRangeIndex = METER_RANGES[mode].length - 1;
+  const rawRangeIndex = raw.rangeIndex;
+  const rounded = rawRangeIndex === undefined ? 0 : Math.round(rawRangeIndex);
+  const rangeIndex = Number.isFinite(rounded)
+    ? Math.max(0, Math.min(maxRangeIndex, rounded))
+    : 0;
+  if (rawRangeIndex !== undefined && rangeIndex !== rawRangeIndex) clampedNames.push('rangeIndex');
   return {
     params: { ...params, mode, rangeIndex, probeError },
     clampedNames,
@@ -242,7 +249,8 @@ export function clampProtection(raw: Partial<ProtectionInput>): ClampResult<Prot
     : 'normal';
   if (rated !== raw.ratedCurrent || raw.ratedCurrent === undefined) clampedNames.push('ratedCurrent');
   if (loadState !== raw.loadState || raw.loadState === undefined) clampedNames.push('loadState');
-  return { params: { ...params, ratedCurrent: rated, loadState }, clampedNames };
+  const reset = raw.reset === true;
+  return { params: { ...params, ratedCurrent: rated, loadState, reset }, clampedNames };
 }
 
 const TOPO_3 = ['one-way', 'two-way', 'intermediate'] as const;

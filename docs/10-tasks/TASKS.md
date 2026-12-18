@@ -51,17 +51,17 @@ is DONE only when its milestone's Definition of Done is met).
 | T03-007 | M03 | `engine/meter.ts` (multimeter modes + probe-error) | FR-SIM-008 | DONE |
 | T03-008 | M03 | `engine/wiring.ts` (one/two-way + intermediate) | FR-SIM-009 | DONE |
 | T03-009 | M03 | `engine/power.ts` (P/Q/S, kWh register, capacitor) | FR-SIM-010 | DONE |
-| T03-010 | M03 | Simulation page shell (`/siswa/simulasi/[simId]`, RD-SIM-01) | FR-SIM-006 | BLOCKED — no Next.js scaffold (`app/`, `package.json` absent; M00 C00-01 pending); deferred at G4 2026-12-07 |
-| T03-011 | M03 | Scene components (SVG, `role="img"`) | FR-SIM-002–005 | BLOCKED — no scaffold (deferred at G4 2026-12-07) |
-| T03-012 | M03 | Controls + formula panel + mode switch + hazard overlay + chip | FR-SIM-006, FR-EXTRA-004 | BLOCKED — no scaffold (deferred at G4 2026-12-07) |
+| T03-010 | M03 | Simulation page shell (`/siswa/simulasi/[simId]`, RD-SIM-01) | FR-SIM-006 | DONE — C03-03: `app/(student)/siswa/simulasi/[simId]/{page,not-found}.tsx`, `requirePageActor('student')` before `getSimulation`, metadata and the harness; the build generated the route |
+| T03-011 | M03 | Scene components (SVG, `role="img"`) | FR-SIM-002–005 | DONE — C03-03: `components/simulation/scenes/{types,ohm-law,circuit,power,cable,protection,resistor}-scene.tsx`, Indonesian `aria-label`/`<title>`, `animateMotion` particles omitted under reduced motion |
+| T03-012 | M03 | Controls + formula panel + mode switch + hazard overlay + chip | FR-SIM-006, FR-EXTRA-004 | DONE — C03-03: `ParameterControl`, `FormulaPanel`, `ModeSwitch`, `HazardOverlay`, `VersionChip` and `LiveRegion` composed by `SimulationHarness`; clamped/error/unavailable states and URL sync |
 | T03-013 | M03 | Snapshot for `Tanya AI` (≤ 8 KB, OP-AI-04) | FR-SIM-007 | DONE |
-| T03-014 | M03 | Catalog + `engineVersion` parity (OP-SIM-01, RD-SIM-01) | RD-SIM-01 | PARTIAL — engine-side parity covered by `tests/unit/engine/snapshot.test.ts` I-301/I-302; page-level guard BLOCKED on scaffold (deferred at G4 2026-12-07) |
+| T03-014 | M03 | Catalog + `engineVersion` parity (OP-SIM-01, RD-SIM-01) | RD-SIM-01 | PARTIAL — engine-side parity I-301/I-302 and the C03-03 page shell/version chip exist; the database catalog guard is C03-05 (T03-021) |
 | T03-015 | M03 | Hand-calculated fixtures for all 9 areas | FR-SIM-001 | DONE |
-| T03-016 | M03 | Frame-budget trace instrumentation | NFR-PERF-002 | BLOCKED — needs Playwright + Android emulation, no scaffold (deferred at G4 2026-12-07) |
+| T03-016 | M03 | Frame-budget trace instrumentation | NFR-PERF-002 | BLOCKED — the scaffold exists (C00-01), but the trace needs a seeded Playwright session and Android emulation; C03-03 scenes are CSS/SVG and unmeasured |
 | T03-017 | M03 | Engine import-boundary lint rule (engine/** self only) | FR-SIM-001 | DONE |
-| T03-018 | M03 | Engine corrections required by the UI (6-band resistor parse, meter range clamp, protection `reset`) | FR-SIM-002, FR-SIM-003, FR-SIM-008 | OPEN |
-| T03-019 | M03 | Simulation registry: catalog constant + per-simulation clamp/compute/defaults dispatch | FR-SIM-001, FR-SIM-006 | OPEN |
-| T03-020 | M03 | Harness interaction layer: live-region throttle, clamped/error/tripped states, reduced motion, deep-link state | FR-SIM-006, FR-LEARN-004 | OPEN |
+| T03-018 | M03 | Engine corrections required by the UI (6-band resistor parse, meter range clamp, protection `reset`) | FR-SIM-002, FR-SIM-003, FR-SIM-008 | DONE — C03-03: six-band parse and tempco (U-314), per-mode meter range clamp (U-315), protection reset passthrough (U-316) |
+| T03-019 | M03 | Simulation registry: catalog constant + per-simulation clamp/compute/defaults dispatch | FR-SIM-001, FR-SIM-006 | DONE — C03-03: `modules/simulation/registry.ts` with eight keys in architecture order, six available and meter/wiring disabled for C03-04; U-313 six cases plus U-317 snapshot bound |
+| T03-020 | M03 | Harness interaction layer: live-region throttle, clamped/error/tripped states, reduced motion, deep-link state | FR-SIM-006, FR-LEARN-004 | DONE — C03-03: `SimulationHarness` and `live-region.ts`; four-per-second drag budget, always-published keyboard path (U-318), safe/K3 hazard announcements, reduced motion and `history.replaceState`; E-301..E-304 written, NOT RUN without a database (KI-2) |
 | T03-021 | M03 | `simulations` + `simulation_attempts` schema, migration, catalog seed, version parity | RD-SIM-01 | OPEN |
 | T03-022 | M03 | `OP-SIM-01` `recordAttempt`: payload schema, version/enablement/enrollment guards, insert, 8 KB bound | FR-SIM-001, FR-SIM-006 | OPEN |
 | T04-001 | M04 | Provider registry and adapters (interface + stub) | FR-AI-001, 002 | OPEN |

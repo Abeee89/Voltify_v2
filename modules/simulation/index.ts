@@ -2,7 +2,7 @@
 // The page imports only this file (SIMULATION-MODULES.md §2); the engine
 // module graph stays leaf — engine/** imports its own files only.
 
-export const engineVersion = '1.0.0' as const;
+export { engineVersion } from './engine/version.ts';
 
 // --- Engine computes --------------------------------------------------------
 
