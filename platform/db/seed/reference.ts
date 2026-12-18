@@ -339,3 +339,96 @@ async function main(): Promise<void> {
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   await main();
 }
+
+// --- Simulations (C03-05, U-319) -------------------------------------------
+
+/**
+ * Seeds the eight simulation catalog rows from the registry (C03-05, U-319).
+ * Idempotent through `seededUuid` - rerun writes no duplicate row.
+ */
+async function seedSimulations(
+  db: SeedDb,
+  options: ReferenceOptions,
+  steps: SeedStep[],
+): Promise<void> {
+  const catalogRows = [
+    {
+      key: 'resistor-color-code',
+      name: 'Kode Warna Resistor',
+      engine_version: '1.0.0',
+      topic_tag: 'dasar-komponen',
+      description: 'Pelajari cara membaca kode warna resistor berdasarkan standar IEC 60062.',
+      is_enabled: true,
+    },
+    {
+      key: 'ohm-law',
+      name: 'Hukum Ohm',
+      engine_version: '1.0.0',
+      topic_tag: 'hukum-ohm',
+      description: 'Simulasikan hubungan antara tegangan, hambatan, dan arus menggunakan hukum Ohm.',
+      is_enabled: true,
+    },
+    {
+      key: 'series-parallel',
+      name: 'Rangkaian Seri dan Paralel',
+      engine_version: '1.0.0',
+      topic_tag: 'rangkaian',
+      description: 'Pelajari karakteristik rangkaian seri dan paralel beserta hukum Kirchhoff.',
+      is_enabled: true,
+    },
+    {
+      key: 'power-energy',
+      name: 'Daya dan Energi Listrik',
+      engine_version: '1.0.0',
+      topic_tag: 'daya-energi',
+      description: 'Hitung daya aktif, reaktif, dan semu serta energi listrik.',
+      is_enabled: true,
+    },
+    {
+      key: 'meter-reading',
+      name: 'Pembacaan Alat Ukur',
+      engine_version: '1.0.0',
+      topic_tag: 'pengukuran',
+      description: 'Pelajari cara menggunakan multimeter untuk mengukur tegangan, arus, dan hambatan.',
+      is_enabled: true,
+    },
+    {
+      key: 'cable-sizing',
+      name: 'Pemilihan Penampang Kabel',
+      engine_version: '1.0.0',
+      topic_tag: 'instalasi',
+      description: 'Hitung penampang kabel yang sesuai untuk beban listrik berdasarkan standar PUIL.',
+      is_enabled: true,
+    },
+    {
+      key: 'protection-device',
+      name: 'Pengaman Listrik',
+      engine_version: '1.0.0',
+      topic_tag: 'proteksi',
+      description: 'Simulasikan MCB, fuse, dan ELCB untuk melindungi rangkaian listrik.',
+      is_enabled: true,
+    },
+    {
+      key: 'wiring-installation',
+      name: 'Instalasi Penerangan',
+      engine_version: '1.0.0',
+      topic_tag: 'instalasi',
+      description: 'Pelajari instalasi penerangan satu arah, dua arah, dan intermediate.',
+      is_enabled: true,
+    },
+  ];
+
+  for (const row of catalogRows) {
+    await db
+      .insert(simulations)
+      .values({
+        id: seededUuid(),
+        ...row,
+      })
+      .onConflictDoNothing({
+        target: simulations.key,
+      });
+
+    steps.push(`seeded simulation: ${row.key}`);
+  }
+}
