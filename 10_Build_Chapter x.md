@@ -6,7 +6,7 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C03-04] - [Multimeter and wiring scenes (FR-SIM-008, FR-SIM-009)].
+Implement [C03-05] - [Catalog versioning and `OP-SIM-01` `recordAttempt`].
 
 
 
