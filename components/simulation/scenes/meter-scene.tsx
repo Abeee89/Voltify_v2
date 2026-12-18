@@ -1,11 +1,11 @@
 'use client';
 
 import { formatNumber } from '@/modules/simulation/engine/units';
-import type { MeterInput, MeterResult, MeterMode } from '@/modules/simulation/engine/types';
+import type { MeterInput, MeterResult } from '@/modules/simulation/engine/types';
 import type { SceneInteractionProps } from './types';
 
-const METER_MODES: MeterMode[] = ['vdc', 'vac', 'ohm', 'ma'];
-const PROBE_ERRORS: MeterInput['probeError'][] = ['none', 'voltage_in_ohm', 'current_in_parallel', 'ohms_in_live'];
+const METER_MODES = ['vdc', 'vac', 'ohm', 'ma'] as const;
+const PROBE_ERRORS = ['none', 'voltage_in_ohm', 'current_in_parallel', 'ohms_in_live'] as const;
 
 export function MeterScene({
   params,
@@ -20,25 +20,6 @@ export function MeterScene({
   const displayUnit = result.range;
 
   const label = `Multimeter ${mode}. Nilai ${displayValue} ${displayUnit}. ${result.fuseBlown ? 'Kesalahan probe: sekring putus.' : result.overloaded ? 'Nilai melebihi batas ukur.' : ''}`;
-
-  const getDisplayValue = (value: number | null): string => {
-    if (value === null) return '--';
-    return formatNumber(value, 3);
-  };
-
-  const getModeLabel = (m: MeterMode): string => {
-    const labels: Record<MeterMode, string> = {
-      vdc: 'Tegangan DC',
-      vac: 'Tegangan AC',
-      ohm: 'Hambatan',
-      ma: 'Arus',
-    };
-    return labels[m];
-  };
-
-  const getRangeLabel = (index: number): string => {
-    return `Range ${index + 1}`;
-  };
 
   return (
     <svg
@@ -77,7 +58,7 @@ export function MeterScene({
       <g fill="currentColor" fontSize="14" fontFamily="var(--font-sans)">
         {/* Screen display */}
         <text x="200" y="115" textAnchor="middle" fontSize="28" fontWeight="bold">
-          {getDisplayValue(displayValue)}
+          {displayValue === null ? '--' : formatNumber(displayValue, 3)}
         </text>
         <text x="200" y="145" textAnchor="middle" className="fill-text-muted">
           {displayUnit}
@@ -85,12 +66,12 @@ export function MeterScene({
 
         {/* Mode label */}
         <text x="200" y="210" textAnchor="middle">
-          {getModeLabel(mode)}
+          {mode === 'vdc' ? 'Tegangan DC' : mode === 'vac' ? 'Tegangan AC' : mode === 'ohm' ? 'Hambatan' : 'Arus'}
         </text>
 
         {/* Range selector label */}
         <text x="100" y="235" textAnchor="middle">
-          {getRangeLabel(params.rangeIndex)}
+          Range {params.rangeIndex + 1}
         </text>
 
         {/* Ports label */}

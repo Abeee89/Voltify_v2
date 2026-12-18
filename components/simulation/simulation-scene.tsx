@@ -10,6 +10,8 @@ import type {
   CircuitResult,
   KirchhoffInput,
   KirchhoffResult,
+  MeterInput,
+  MeterResult,
   OhmLawInput,
   OhmLawResult,
   PowerInput,
@@ -19,13 +21,17 @@ import type {
   ResistorInput,
   ResistorResult,
   SimulationKey,
+  WiringInput,
+  WiringResult,
 } from '@/modules/simulation/engine/types';
 import { CableScene } from './scenes/cable-scene';
 import { CircuitScene } from './scenes/circuit-scene';
 import { OhmLawScene } from './scenes/ohm-law-scene';
+import { MeterScene } from './scenes/meter-scene';
 import { PowerScene } from './scenes/power-scene';
 import { ProtectionScene } from './scenes/protection-scene';
 import { ResistorScene } from './scenes/resistor-scene';
+import { WiringScene } from './scenes/wiring-scene';
 
 export interface SimulationSceneProps {
   simulationKey: SimulationKey;
@@ -99,8 +105,23 @@ export function SimulationScene({
         result={result as unknown as ProtectionResult}
       />
     );
+  } else if (simulationKey === 'meter-reading') {
+    scene = (
+      <MeterScene
+        {...shared}
+        params={params as unknown as MeterInput}
+        result={result as unknown as MeterResult}
+      />
+    );
+  } else if (simulationKey === 'wiring-installation') {
+    scene = (
+      <WiringScene
+        {...shared}
+        params={params as unknown as WiringInput}
+        result={result as unknown as WiringResult}
+      />
+    );
   }
-
   if (scene === null) return null;
 
   const notice = hazardMode ? hazardFor(simulationKey, result) : null;
