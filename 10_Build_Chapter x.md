@@ -6,7 +6,7 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C03-02] - [Per-simulation engines: eight catalog keys + Kirchhoff and capacitor modes].
+Implement [C03-03] - [Simulation UI: harness component, registry, page shell, scenes, controls, formula panel, modes, hazard overlay, version chip].
 
 
 
