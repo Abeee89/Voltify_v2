@@ -6,7 +6,7 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C03-03] - [Simulation UI: harness component, registry, page shell, scenes, controls, formula panel, modes, hazard overlay, version chip].
+Implement [C03-04] - [Multimeter and wiring scenes (FR-SIM-008, FR-SIM-009)].
 
 
 
