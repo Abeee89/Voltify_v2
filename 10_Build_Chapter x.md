@@ -6,7 +6,7 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C02-04] - [Student reading view + completion].
+Implement [C02-05] - [RAG chunking at publication + seeds].
 
 
 
