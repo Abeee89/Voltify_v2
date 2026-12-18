@@ -149,3 +149,11 @@ export const formulaIds = {
   range: 'F-RANGE',
   trace: 'F-TRACE-LINE',
 } as const;
+// --- OP-SIM-01 service -------------------------------------------------------
+
+export {
+  recordAttempt,
+  getSimulationForStudent,
+  recordAttemptSchema,
+} from './service.ts';
+export type { RecordAttemptInput } from './schema.ts';

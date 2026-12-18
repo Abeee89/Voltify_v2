@@ -668,3 +668,56 @@ export const materialChunks = pgTable(
     }).onDelete('cascade'),
   ],
 );
+// --- simulations (DATA-DICTIONARY.md section 5) ------------------------------
+
+export const simulations = pgTable(
+  'simulations',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    key: text('key').notNull(),
+    name: text('name').notNull(),
+    engine_version: text('engine_version').notNull(),
+    description: text('description'),
+    topic_tag: text('topic_tag').notNull(),
+    is_enabled: boolean('is_enabled').notNull().default(true),
+  },
+  (table) => [
+    uniqueIndex('simulations_key_key').on(table.key),
+    check(
+      'simulations_enabled_not_false',
+      sql`${table.is_enabled} != false`,
+    ),
+  ],
+);
+
+// --- simulation_attempts (DATA-DICTIONARY.md section 8) --------------------
+
+export const simulationAttempts = pgTable(
+  'simulation_attempts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    student_id: uuid('student_id').notNull(),
+    simulation_id: uuid('simulation_id').notNull(),
+    module_id: uuid('module_id'),
+    engine_version: text('engine_version').notNull(),
+    params: jsonb('params').notNull(),
+    result: jsonb('result').notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.student_id],
+      foreignColumns: [users.id],
+      name: 'simulation_attempts_student_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.simulation_id],
+      foreignColumns: [simulations.id],
+      name: 'simulation_attempts_simulation_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.module_id],
+      foreignColumns: [learningModules.id],
+      name: 'simulation_attempts_module_id_fkey',
+    }).onDelete('set null'),
+  ],
+);
