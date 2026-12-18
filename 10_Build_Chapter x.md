@@ -6,13 +6,13 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C02-05] - [RAG chunking at publication + seeds].
+Implement [C03-01] - [Engine core: `units`, `tables`, `types`, clamp, snapshot].
 
 
 
 MILESTONE:
 
-[M02]
+[M03]
 
 
 
