@@ -307,6 +307,7 @@ export async function runReferenceSeed(
   const subjectId = await upsertSubject(db, options, steps);
   await upsertCpRows(db, options, subjectId, steps);
   await upsertAdmin(db, options, steps);
+  await seedSimulations(db, options, steps);
 
   return { steps, academicYearId, subjectId };
 }

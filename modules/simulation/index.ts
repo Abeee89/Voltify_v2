@@ -154,6 +154,6 @@ export const formulaIds = {
 export {
   recordAttempt,
   getSimulationForStudent,
-  recordAttemptSchema,
+  
 } from './service.ts';
 export type { RecordAttemptInput } from './schema.ts';
