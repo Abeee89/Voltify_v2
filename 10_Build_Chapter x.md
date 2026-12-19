@@ -6,13 +6,13 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C03-05] - [Catalog versioning and `OP-SIM-01` `recordAttempt`].
+Implement [C04-01] - [Provider registry and adapters].
 
 
 
 MILESTONE:
 
-[M03]
+[M04]
 
 
 
