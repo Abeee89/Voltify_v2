@@ -721,3 +721,8 @@ export const simulationAttempts = pgTable(
     }).onDelete('set null'),
   ],
 );
+
+// --- ai_prompts (DATA-DICTIONARY.md §7; ADR-0005) ------------------------------
+
+export { aiPrompts } from './ai-prompts';
+export type { AiPrompt, NewAiPrompt } from './ai-prompts';
