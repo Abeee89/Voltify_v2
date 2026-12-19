@@ -14,23 +14,22 @@
  * @see docs/02-architecture/SDD.md §8.1
  */
 
+import { z } from 'zod';
 import type {
-  Provider,
-  ProviderConfig,
   ObjectRequest,
   ObjectResult,
   StreamRequest,
   TextDelta,
   EmbedRequest,
   EmbedResult,
-} from './types';
-import { createTimeoutError, createProviderErrorFromResponse } from './errors';
+} from '../types';
+import { Provider } from '../types';
 
 /**
  * Stub adapter: deterministic implementation for testing.
  */
 export class StubAdapter extends Provider {
-  constructor(config: ProviderConfig) {
+  constructor(config: any) {
     super(config);
   }
 
@@ -44,7 +43,7 @@ export class StubAdapter extends Provider {
    *
    * This is deterministic: the same input always produces the same output.
    */
-  async generateObject<T extends unknown>(
+  async generateObject<T extends z.ZodTypeAny<unknown, unknown, any>>(
     req: ObjectRequest<T>
   ): Promise<ObjectResult<T>> {
     // Simulate a deterministic response based on the prompt text
@@ -215,6 +214,14 @@ export class StubAdapter extends Provider {
     const x = Math.sin(seed) * 10000;
     return x - Math.floor(x);
   }
+
+  /**
+   * Extract a score from the prompt text (for determinism).
+   */
+  private extractScoreFromPrompt(text: string): number | null {
+    const match = text.match(/score[:\s]*(\d{1,3})/i);
+    return match ? parseInt(match[1], 10) : null;
+  }
 }
 
 /**
@@ -222,11 +229,11 @@ export class StubAdapter extends Provider {
  */
 export function getStubAdapter(): StubAdapter {
   const envConfig = require('@/platform/config/env');
-  const config: ProviderConfig = {
+  const config: any = {
     name: 'stub',
-    model: envConfig.getEnv().model,
-    apiKey: envConfig.getEnv().apiKey,
-    baseURL: envConfig.getEnv().baseURL,
+    model: envConfig.getEnv().AI_MODEL,
+    apiKey: envConfig.getEnv().AI_API_KEY,
+    baseURL: envConfig.getEnv().AI_BASE_URL,
   };
 
   return new StubAdapter(config);

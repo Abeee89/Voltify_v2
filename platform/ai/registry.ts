@@ -11,12 +11,12 @@
  * @see docs/02-architecture/SDD.md §8.1
  */
 
+import { Provider } from './types';
 import type {
-  Provider,
   ProviderConfig,
   ProviderMetadata,
 } from './types';
-import type { ProviderConfig as EnvProviderConfig } from '@/platform/config/env';
+import type { Env } from '@/platform/config/env';
 import { createUnavailableError } from './errors';
 
 /** Registered provider adapters. */
@@ -40,20 +40,20 @@ const providers: Record<string, ProviderMetadata> = {
 export function resolveProvider(): Provider {
   const envConfig = getEnvConfig();
 
-  const metadata = providers[envConfig.provider];
+  const metadata = providers[envConfig.AI_PROVIDER_ACTIVE];
   if (!metadata) {
     throw new Error(
-      `Unknown AI provider: "${envConfig.provider}". ` +
+      `Unknown AI provider: "${envConfig.AI_PROVIDER_ACTIVE}". ` +
         `Available providers: ${Object.keys(providers).join(', ')}. ` +
         `Check platform/config/env.ts.`
     );
   }
 
   const config: ProviderConfig = {
-    name: envConfig.provider,
-    model: envConfig.model,
-    apiKey: envConfig.apiKey,
-    baseURL: envConfig.baseURL,
+    name: envConfig.AI_PROVIDER_ACTIVE,
+    model: envConfig.AI_MODEL,
+    apiKey: envConfig.AI_API_KEY,
+    baseURL: envConfig.AI_BASE_URL,
   };
 
   return new metadata.Adapter(config);
@@ -65,7 +65,7 @@ export function resolveProvider(): Provider {
  * This is a lightweight wrapper around the environment config to avoid
  * circular dependencies.
  */
-function getEnvConfig(): EnvProviderConfig {
+function getEnvConfig(): Env {
   // Import here to avoid circular dependency at module load time
   const envConfig = require('@/platform/config/env');
   return envConfig.getEnv();
