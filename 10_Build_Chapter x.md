@@ -6,7 +6,7 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C04-01] - [Provider registry and adapters].
+Implement [C04-02] - [Prompt registry and versioning].
 
 
 
