@@ -10,8 +10,8 @@
  */
 
 import { sql } from 'drizzle-orm';
-import { materialChunks } from '@/platform/db/schema';
-import { aiPrompts } from '@/platform/db/schema';
+import { db } from '@/platform/db/client';
+import { StubAdapter } from '@/platform/ai/adapters/stub';
 import { getPrompt } from '@/platform/ai/prompt-registry';
 
 /**
@@ -31,6 +31,7 @@ export interface RetrieveChunksOptions {
  */
 export interface ChunkResult {
   id: string;
+  moduleId: string;
   sectionId: string;
   headingPath: string;
   topicTag: string;
@@ -83,22 +84,42 @@ export async function retrieveChunks(
   // Topic filter: optional, COALESCE(:topic, topic_tag)
   // Cosine rank: ORDER BY embedding <=> :query_embedding
   // Limit: 5 chunks (per RAG-ARCHITECTURE.md §4)
-  const query = sql`
+  //
+  // `material_chunks` lives in `platform/db/schema/index.ts`; the snake_case row shape is
+  // mapped to `ChunkResult` below because the raw query bypasses Drizzle's column aliasing.
+  type ChunkRow = {
+    id: string;
+    module_id: string;
+    section_id: string;
+    heading_path: string;
+    topic_tag: string;
+    content: string;
+  };
+
+  const result = await db.execute<ChunkRow>(sql`
     SELECT
       id,
+      module_id,
       section_id,
       heading_path,
       topic_tag,
       content
     FROM material_chunks
-    WHERE module_id = ANY(${enrolledModuleIds})
-      AND topic_tag = COALESCE(${topic}, topic_tag)
-    ORDER BY embedding <=> ${embedding}
+    WHERE module_id = ANY(${enrolledModuleIds}::uuid[])
+      AND (${topic ?? null}::text IS NULL OR topic_tag = ${topic ?? null})
+      AND embedding IS NOT NULL
+    ORDER BY embedding <=> ${JSON.stringify(embedding)}::vector
     LIMIT 5
-  `;
+  `);
 
-  const results = (await query) as ChunkResult[];
-  return results;
+  return result.rows.map((row) => ({
+    id: row.id,
+    moduleId: row.module_id,
+    sectionId: row.section_id,
+    headingPath: row.heading_path,
+    topicTag: row.topic_tag,
+    content: row.content,
+  }));
 }
 
 /**
@@ -113,12 +134,9 @@ export async function retrieveChunks(
  */
 async function embedQuery(text: string, model: string): Promise<number[] | null> {
   try {
-    // Import stub adapter statically (exception: platform-specific test adapter)
-    const { StubAdapter } = await import('@/platform/ai/adapters/stub');
-    const adapter = new StubAdapter({ model, apiKey: 'stub' });
-    const embedding = await adapter.embed({ text });
-    // StubAdapter.embed returns EmbedResult which has `data` property
-    return embedding.data;
+    const adapter = new StubAdapter({ name: 'stub', model, apiKey: 'stub-key' });
+    const embeddings = await adapter.embed({ text });
+    return embeddings[0] ?? null;
   } catch (error) {
     console.error('Failed to embed query:', error);
     return null;

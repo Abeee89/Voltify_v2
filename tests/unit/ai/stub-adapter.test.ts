@@ -13,6 +13,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
+import { z } from 'zod';
 import { StubAdapter } from '@/platform/ai/adapters/stub';
 import { resolveProvider, getRegisteredProviders } from '@/platform/ai/registry';
 
@@ -57,7 +58,7 @@ describe('StubAdapter', () => {
       expect(result.data.score).toBeLessThanOrEqual(100);
       expect(result.data.perItemCorrectness).toHaveLength(5);
       expect(result.data.diagnoses).toHaveLength(5);
-      expect(result.data.feedbackText).toBeString();
+      expect(typeof result.data.feedbackText).toBe('string');
       expect(result.usage).toHaveProperty('inputTokens');
       expect(result.usage).toHaveProperty('outputTokens');
       expect(result.usage.inputTokens).toBeGreaterThan(0);
@@ -127,7 +128,6 @@ describe('StubAdapter', () => {
       };
 
       const chunks: string[] = [];
-      const done = false;
 
       for await (const delta of adapter.streamText({ prompt })) {
         if (delta.type === 'chunk') {

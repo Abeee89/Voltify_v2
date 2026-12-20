@@ -17,19 +17,20 @@ import type {
   ProviderMetadata,
 } from './types';
 import type { Env } from '@/platform/config/env';
-import { createUnavailableError } from './errors';
+import { getEnv } from '@/platform/config/env';
+import { StubAdapter } from './adapters/stub';
+
 
 /** Registered provider adapters. */
 const providers: Record<string, ProviderMetadata> = {
   // Stub adapter for development (unblocks tests while BLK-003 is open)
   stub: {
     name: 'stub',
-    Adapter: require('./adapters/stub').StubAdapter,
+    Adapter: StubAdapter,
   },
   // Real provider adapters will be registered here when BLK-003 closes
-  // openai: { name: 'openai', Adapter: require('./adapters/openai').OpenAIAdapter },
-  // anthropic: { name: 'anthropic', Adapter: require('./adapters/anthropic').AnthropicAdapter },
-  // ...
+  // openai: { name: 'openai', Adapter: OpenAIAdapter },
+  // anthropic: { name: 'anthropic', Adapter: AnthropicAdapter },
 };
 
 /**
@@ -66,9 +67,7 @@ export function resolveProvider(): Provider {
  * circular dependencies.
  */
 function getEnvConfig(): Env {
-  // Import here to avoid circular dependency at module load time
-  const envConfig = require('@/platform/config/env');
-  return envConfig.getEnv();
+  return getEnv();
 }
 
 /**

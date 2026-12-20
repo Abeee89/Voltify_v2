@@ -15,7 +15,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | M01 | IN PROGRESS — C01-01..C01-05 implemented 2026-12-14 (C01-04 on 2026-12-15, C01-05 on 2026-12-16); every chapter of `CHAPTER-MAP.md` is built | milestone closure: the M01 test and completion reports, then G2 | CI skips the identity, class and admin integration rows because the pipeline carries no database secret (KI-1); `AC-08` waits on the human |
 | M02 | IN PROGRESS — C02-01..C02-05 implemented 2026-12-16/18 (5 of 5 chapters; closure evidence and the human gate remain) | M02 test and completion reports, then G11/G2 as the roadmap requires | `DATABASE_URL` absent, so `0003_noisy_blue_blade`, `0004_square_satana` and `0005_nebulous_nightmare` are generated but unapplied, the M02 integration rows and E-201..E-203 are skipped and no page could be rendered (KI-2); E-203 also waits on the M03 catalog (F-138), the assessment link on M05 (F-145), the embedding on M04 (F-161) and the simulation-link rows on M03 (F-162) |
 | M03 | IN PROGRESS — C03-01/C03-02 accepted at G4 2026-12-07; C03-03 implemented 2026-12-19; C03-04 meter/wiring scenes implemented 2026-12-19 | C03-05 catalog/`OP-SIM-01`, then the M03 test and completion reports | C03-05 remains; E-301..E-304 and the frame trace are NOT RUN without a seeded database (KI-2); T03-016 needs Playwright/Android emulation |
-| M04 | IN PROGRESS — C04-01..C04-03 implemented 2026-12-19/20 (3 of 5 chapters; closure evidence and the human gate remain) | C04-04/C04-05 implementation, then M04 test and completion reports, then G5 | | prompt 9 plan after G9 | G9; `BLK-003` for production provider |
+| M04 | IN PROGRESS — C04-01..C04-04 implemented 2026-12-19/20 (4 of 5 chapters; closure evidence and the human gate remain) | C04-05 implementation, then M04 test and completion reports, then G5 | `BLK-003` for a production provider; the validator unit suite is green, but the C04-01 stub contract has 3 failing fixtures and the prompt-registry/retrieval suites are BLOCKED without `DATABASE_URL` (KI-2) |
 | M05 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M06 | NOT STARTED | prompt 9 plan after G9 | G9; `BLK-002` for corpus |
 | M07 | NOT STARTED | prompt 9 plan after G9 | G9; `BLK-002`, `BLK-003` |
@@ -375,4 +375,4 @@ and NOT RUN without a seeded database. Report:
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-19
+Last Updated: 2026-12-20
