@@ -6,7 +6,7 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C04-04] - [Schema validation and sanitisation].
+Implement [C04-05] - [Quota, rate limits and call log].
 
 
 
