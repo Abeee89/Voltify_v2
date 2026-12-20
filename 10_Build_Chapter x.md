@@ -6,7 +6,7 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C05-02] - [Publication and scheduling to one class].
+Implement [C05-03] - [Attempt lifecycle: start, expiry, submit, void, retake].
 
 
 
