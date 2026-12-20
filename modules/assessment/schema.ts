@@ -292,6 +292,78 @@ export function parseDeleteQuestion(
   return toResult(deleteQuestionSchema, input);
 }
 
+// --- OP-ASSESS-05: publication rule S-07 --------------------------------
+
+export interface PublicationItem {
+  readonly question_id: string;
+  readonly option_count: number;
+  readonly correct_count: number;
+}
+
+export interface PublicationProblem {
+  readonly field: string;
+  readonly message: string;
+}
+
+export const PUBLICATION_NO_QUESTIONS_MESSAGE =
+  'Asesmen harus memiliki minimal satu soal.';
+export const PUBLICATION_OPTIONS_MESSAGE =
+  'Soal harus memiliki tepat empat pilihan jawaban.';
+export const PUBLICATION_CORRECT_MESSAGE =
+  'Soal harus memiliki tepat satu pilihan benar.';
+export const PUBLICATION_OPTIONS_AND_CORRECT_MESSAGE =
+  'Soal harus memiliki tepat empat pilihan jawaban dan tepat satu pilihan benar.';
+
+/**
+ * S-07 (`IMPLEMENTATION-PLAN.md` §5 step 4): at least one question, every question has exactly
+ * four options and exactly one correct option. Each failing question is named by its identifier,
+ * which is the field key `API-SPEC.md` §7 expects `VALIDATION_FAILED` to list.
+ */
+export function publicationProblems(
+  items: readonly PublicationItem[],
+): readonly PublicationProblem[] {
+  if (items.length === 0) {
+    return [{ field: 'questions', message: PUBLICATION_NO_QUESTIONS_MESSAGE }];
+  }
+
+  const problems: PublicationProblem[] = [];
+  for (const item of items) {
+    const missingOptions = item.option_count !== 4;
+    const missingCorrect = item.correct_count !== 1;
+    if (!missingOptions && !missingCorrect) continue;
+    problems.push({
+      field: item.question_id,
+      message:
+        missingOptions && missingCorrect
+          ? PUBLICATION_OPTIONS_AND_CORRECT_MESSAGE
+          : missingOptions
+            ? PUBLICATION_OPTIONS_MESSAGE
+            : PUBLICATION_CORRECT_MESSAGE,
+    });
+  }
+  return problems;
+}
+
+export const publishAssessmentSchema = z.object({
+  assessment_id: z.uuid('Asesmen tidak dikenali.'),
+});
+
+export function parsePublishAssessment(
+  input: unknown,
+): ValidationResult<z.infer<typeof publishAssessmentSchema>> {
+  return toResult(publishAssessmentSchema, input);
+}
+
+export const closeAssessmentSchema = z.object({
+  assessment_id: z.uuid('Asesmen tidak dikenali.'),
+});
+
+export function parseCloseAssessment(
+  input: unknown,
+): ValidationResult<z.infer<typeof closeAssessmentSchema>> {
+  return toResult(closeAssessmentSchema, input);
+}
+
 // --- OP-ASSESS-07..10: remaining boundary shapes ----------------------------
 
 export const grantRetakeSchema = z.object({
@@ -406,6 +478,9 @@ export function parseBankFilter(
 ): ValidationResult<z.infer<typeof bankFilterSchema>> {
   return toResult(bankFilterSchema, input);
 }
+
+export type PublishAssessment = z.infer<typeof publishAssessmentSchema>;
+export type CloseAssessment = z.infer<typeof closeAssessmentSchema>;
 
 export type SaveMeta = z.infer<typeof saveMetaSchema>;
 export type SaveQuestion = z.infer<typeof saveQuestionSchema>;

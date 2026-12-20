@@ -1,6 +1,6 @@
 import 'server-only';
-import { and, eq, isNull } from 'drizzle-orm';
-import { db } from '@/platform/db/client';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { db, type Db } from '@/platform/db/client';
 import {
   assessmentAttempts,
   assessments,
@@ -13,15 +13,18 @@ import { AppError, isAppError } from '@/platform/errors/app-error';
 import { requireRole } from '@/modules/identity';
 import {
   assessmentFields,
+  parseCloseAssessment,
   parseDeleteQuestion,
+  parsePublishAssessment,
   parseSaveMeta,
   parseSaveOptions,
   parseSaveQuestion,
+  publicationProblems,
 } from './schema';
 
 /*
- * Assessment authoring operations (`FR-ASSESS-001`..`FR-ASSESS-003`, `API-SPEC.md` §7,
- * OP-ASSESS-01..04).
+ * Assessment authoring and publication operations (`FR-ASSESS-001`..`FR-ASSESS-004`,
+ * `API-SPEC.md` §7, OP-ASSESS-01..06).
  *
  * The rules this file implements:
  * - the guard runs first (`requireRole(headers, 'teacher')`);
@@ -34,8 +37,13 @@ import {
  * - constraints are translated by name: duplicate order/label/correct option and retained answers
  *   never leak a driver error.
  *
- * `audit_logs` does not exist in this repository (F-126), so `deleteQuestion` records the gap
- * instead of fabricating an audit row; the same precedent as `modules/learning/service.ts`.
+ * `audit_logs` does not exist in this repository (F-126), so `deleteQuestion`,
+ * `publishAssessment` and `closeAssessment` record the gap instead of fabricating an audit row;
+ * the same precedent as `modules/learning/service.ts`.
+ *
+ * The notification writer is M10's `notifyAssessmentPublished(tx, { assessmentId, classId })`.
+ * M10 owns the `notifications` table and has not been built yet, so `publishAssessment` takes an
+ * injected dependency. The default throws rather than silently publishing without notifications.
  */
 
 const DRAFT_ONLY_MESSAGE = 'Asesmen yang bukan draf tidak dapat diubah.';
@@ -87,6 +95,42 @@ export interface AssessmentIdResult {
 export interface QuestionIdResult {
   readonly question_id: string;
 }
+
+export type AssessmentTransaction = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+export interface AssessmentPublishedNotification {
+  readonly assessmentId: string;
+  readonly classId: string;
+}
+
+export type NotifyAssessmentPublished = (
+  tx: AssessmentTransaction,
+  input: AssessmentPublishedNotification,
+) => Promise<number>;
+
+export interface PublishAssessmentDeps {
+  readonly notifyAssessmentPublished: NotifyAssessmentPublished;
+}
+
+export interface PublishAssessmentResult {
+  readonly assessment_id: string;
+  readonly published_at: Date;
+  readonly notified: number;
+}
+
+const CLOSE_TIME_PAST_MESSAGE = 'Waktu tutup asesmen harus di masa depan.';
+const NOT_PUBLISHED_CLOSE_MESSAGE = 'Asesmen yang belum terbit tidak dapat ditutup.';
+const ALREADY_PUBLISHED_CONFLICT_MESSAGE = 'Asesmen sudah ditutup atau diarsipkan.';
+
+const unavailableNotifier: NotifyAssessmentPublished = async () => {
+  throw new AppError('INTERNAL', {
+    cause: new Error('M10 notifyAssessmentPublished is not wired yet'),
+  });
+};
+
+const defaultPublishDeps: PublishAssessmentDeps = {
+  notifyAssessmentPublished: unavailableNotifier,
+};
 
 function validationError(errors: Parameters<typeof assessmentFields>[0]): AppError {
   return new AppError('VALIDATION_FAILED', { fields: assessmentFields(errors) });
@@ -383,4 +427,139 @@ export async function deleteQuestion(headers: Headers, input: unknown): Promise<
     }
     throw error;
   }
+}
+
+/**
+ * OP-ASSESS-05: publish a draft assessment to its class. S-07 runs inside the transaction and
+ * names every failing question. The M10 notification writer is called in the same transaction,
+ * so a throwing implementation rolls the status change back. A repeat call returns the stored
+ * `published_at` with `notified = 0` and does not notify again. The audit row waits on F-126.
+ */
+export async function publishAssessment(
+  headers: Headers,
+  input: unknown,
+  deps: PublishAssessmentDeps = defaultPublishDeps,
+): Promise<PublishAssessmentResult> {
+  const actor = await requireRole(headers, 'teacher');
+  const parsed = parsePublishAssessment(input);
+  if (!parsed.ok) throw validationError(parsed.errors);
+  const { assessment_id } = parsed.value;
+
+  return db.transaction(async (tx) => {
+    const [owned] = await tx
+      .select({
+        id: assessments.id,
+        class_id: assessments.class_id,
+        status: assessments.status,
+        published_at: assessments.published_at,
+        closes_at: assessments.closes_at,
+      })
+      .from(assessments)
+      .innerJoin(classes, eq(assessments.class_id, classes.id))
+      .where(
+        and(
+          eq(assessments.id, assessment_id),
+          eq(classes.teacher_id, actor.userId),
+          isNull(classes.archived_at),
+        ),
+      )
+      .for('update')
+      .limit(1);
+    if (owned === undefined) throw new AppError('NOT_FOUND');
+
+    if (owned.status === 'published' && owned.published_at !== null) {
+      return {
+        assessment_id: owned.id,
+        published_at: owned.published_at,
+        notified: 0,
+      };
+    }
+    if (owned.status !== 'draft') {
+      throw new AppError('CONFLICT', {
+        fields: { assessment_id: ALREADY_PUBLISHED_CONFLICT_MESSAGE },
+      });
+    }
+
+    const now = new Date();
+    if (owned.closes_at.getTime() <= now.getTime()) {
+      throw new AppError('VALIDATION_FAILED', {
+        fields: { closes_at: CLOSE_TIME_PAST_MESSAGE },
+      });
+    }
+
+    const items = await tx
+      .select({
+        question_id: questions.id,
+        option_count: sql<number>`count(${questionOptions.id})::int`,
+        correct_count: sql<number>`(count(${questionOptions.id}) FILTER (WHERE ${questionOptions.is_correct}))::int`,
+      })
+      .from(questions)
+      .leftJoin(questionOptions, eq(questionOptions.question_id, questions.id))
+      .where(eq(questions.assessment_id, owned.id))
+      .groupBy(questions.id, questions.order_index)
+      .orderBy(asc(questions.order_index));
+
+    const problems = publicationProblems(items);
+    if (problems.length > 0) {
+      const fields: Record<string, string> = {};
+      for (const problem of problems) fields[problem.field] = problem.message;
+      throw new AppError('VALIDATION_FAILED', { fields });
+    }
+
+    const notified = await deps.notifyAssessmentPublished(tx, {
+      assessmentId: owned.id,
+      classId: owned.class_id,
+    });
+    if (!Number.isInteger(notified) || notified < 0) throw new AppError('INTERNAL');
+
+    await tx
+      .update(assessments)
+      .set({ status: 'published', published_at: now, updated_at: now })
+      .where(eq(assessments.id, owned.id));
+    return { assessment_id: owned.id, published_at: now, notified };
+  });
+}
+
+/**
+ * OP-ASSESS-06: close a published assessment. In-progress attempts keep their own `expires_at`
+ * (no write to `assessment_attempts` happens here). A draft cannot be closed; closing an already
+ * closed or archived assessment is a no-op. The audit row waits on F-126.
+ */
+export async function closeAssessment(headers: Headers, input: unknown): Promise<OkResult> {
+  const actor = await requireRole(headers, 'teacher');
+  const parsed = parseCloseAssessment(input);
+  if (!parsed.ok) throw validationError(parsed.errors);
+  const { assessment_id } = parsed.value;
+
+  return db.transaction(async (tx) => {
+    const [owned] = await tx
+      .select({ id: assessments.id, status: assessments.status })
+      .from(assessments)
+      .innerJoin(classes, eq(assessments.class_id, classes.id))
+      .where(
+        and(
+          eq(assessments.id, assessment_id),
+          eq(classes.teacher_id, actor.userId),
+          isNull(classes.archived_at),
+        ),
+      )
+      .for('update')
+      .limit(1);
+    if (owned === undefined) throw new AppError('NOT_FOUND');
+
+    if (owned.status === 'closed' || owned.status === 'archived') {
+      return { ok: true } as const;
+    }
+    if (owned.status !== 'published') {
+      throw new AppError('CONFLICT', {
+        fields: { assessment_id: NOT_PUBLISHED_CLOSE_MESSAGE },
+      });
+    }
+
+    await tx
+      .update(assessments)
+      .set({ status: 'closed', updated_at: new Date() })
+      .where(eq(assessments.id, owned.id));
+    return { ok: true } as const;
+  });
 }
