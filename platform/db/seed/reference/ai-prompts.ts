@@ -23,7 +23,7 @@
 
 import { db } from '@/platform/db/client';
 import { aiPrompts } from '@/platform/db/schema';
-import { eq } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 
 /**
  * Diagnostic feedback prompt template.
@@ -170,8 +170,7 @@ export async function seedAiPrompts(): Promise<void> {
       const [existing] = await db
         .select()
         .from(aiPrompts)
-        .where(eq(aiPrompts.key, prompt.key))
-        .where(eq(aiPrompts.version, prompt.version))
+        .where(and(eq(aiPrompts.key, prompt.key), eq(aiPrompts.version, prompt.version)))
         .limit(1);
 
       if (existing) {
