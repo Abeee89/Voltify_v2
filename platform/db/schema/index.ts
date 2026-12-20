@@ -726,3 +726,10 @@ export const simulationAttempts = pgTable(
 
 export { aiPrompts } from './ai-prompts';
 export type { AiPrompt, NewAiPrompt } from './ai-prompts';
+
+// --- ai_quotas and ai_calls (DATA-DICTIONARY.md §7; C04-05) -------------------
+
+export { aiQuotas, quotaScope } from './ai-quotas';
+export type { AiQuota, NewAiQuota } from './ai-quotas';
+export { aiCalls, aiFeature, aiOutcome } from './ai-calls';
+export type { AiCall, NewAiCall } from './ai-calls';

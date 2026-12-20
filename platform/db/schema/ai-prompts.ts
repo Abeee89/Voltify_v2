@@ -1,24 +1,34 @@
 /*
- * AI prompts schema (`DATA-DICTIONARY.md` §7, `ADR-0005`):
- * Prompt templates with versioning for AI features.
+ * AI prompts schema (`DATA-DICTIONARY.md` §7, `DATABASE-CONSTRAINTS.md` §4, `ADR-0005`):
+ * versioned prompt templates.
  *
- * Each prompt template has a key, version, template text, and versioning metadata.
- * Only one version can be active at a time. Editing a prompt creates a new version
- * while keeping the old version readable.
+ * A key has consecutive versions; at most one version is active. Editing a prompt creates a new
+ * version and leaves the old version readable (`PROMPT-ENGINEERING.md` §1). The constraints are
+ * real database constraints, not application-only conventions:
  *
- * @see docs/02-architecture/adr/ADR-0005
- * @see docs/02-architecture/SDD.md §8.1
+ * - `ai_prompts_key_version_key` unique `(key, version)`;
+ * - `ai_prompts_one_active` partial unique `(key)` where `is_active`;
+ * - `ai_prompts_active_idx` partial index `(key)` where `is_active` for call-time resolution.
+ *
  * @see docs/06-ai/PROMPT-ENGINEERING.md
+ * @see docs/03-data/INDEXING-STRATEGY.md §6
  */
 
-import { pgTable, text, boolean, integer } from 'drizzle-orm/pg-core';
-
-// --- ai_prompts table -------------------------------------------------------
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  index,
+  integer,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 export const aiPrompts = pgTable(
   'ai_prompts',
   {
-    id: integer('id').primaryKey().generatedByDefaultAsIdentity(),
+    id: uuid('id').defaultRandom().primaryKey(),
     key: text('key').notNull(),
     version: integer('version').notNull(),
     template: text('template').notNull(),
@@ -26,12 +36,15 @@ export const aiPrompts = pgTable(
     changeNote: text('change_note'),
   },
   (table) => [
-    // Constraint: unique (key, version) - each key can have only one version
-    // Note: Unique constraint is handled at application level due to Drizzle limitations
-  ]
+    uniqueIndex('ai_prompts_key_version_key').on(table.key, table.version),
+    uniqueIndex('ai_prompts_one_active')
+      .on(table.key)
+      .where(sql`${table.isActive}`),
+    index('ai_prompts_active_idx')
+      .on(table.key)
+      .where(sql`${table.isActive}`),
+  ],
 );
-
-// --- Types -------------------------------------------------------------------
 
 export type AiPrompt = typeof aiPrompts.$inferSelect;
 export type NewAiPrompt = typeof aiPrompts.$inferInsert;

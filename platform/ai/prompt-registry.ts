@@ -42,7 +42,7 @@ export async function getPrompt(
     const [activePrompt] = await db
       .select()
       .from(aiPrompts)
-      .where(eq(aiPrompts.key, key))
+      .where(and(eq(aiPrompts.key, key), eq(aiPrompts.isActive, true)))
       .limit(1);
 
     return activePrompt || null;
