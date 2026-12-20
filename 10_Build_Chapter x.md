@@ -6,13 +6,13 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C04-05] - [Quota, rate limits and call log].
+Implement [C05-01] - [Assessment schema, item authoring and diagnosis validation].
 
 
 
 MILESTONE:
 
-[M04]
+[M05]
 
 
 
