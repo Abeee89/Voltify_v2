@@ -1,0 +1,71 @@
+/*
+ * Assessment module public entry (M05 chapters C05-01..C05-06).
+ *
+ * The barrel is deliberately free of `server-only`: `service.ts` carries the marker, so a client
+ * component importing an operation from here still fails the build, while a form that only needs
+ * the shared limits and validators imports `modules/assessment/schema.ts` directly.
+ */
+
+export {
+  deleteQuestion,
+  saveMeta,
+  saveOptions,
+  saveQuestion,
+  type AssessmentIdResult,
+  type OkResult,
+  type QuestionIdResult,
+} from './service';
+
+export {
+  ALGORITHM_VERSION,
+  APPROVED_TOPIC_TAGS,
+  ASSESSMENT_TITLE_MAX_LENGTH,
+  ASSESSMENT_TITLE_MIN_LENGTH,
+  ASSESSMENT_TYPES,
+  COGNITIVE_LEVELS,
+  IDEMPOTENCY_KEY_MAX_LENGTH,
+  IDEMPOTENCY_KEY_MIN_LENGTH,
+  INDICATOR_CODE_MAX_LENGTH,
+  INDICATOR_TEXT_MAX_LENGTH,
+  OPTION_DIAGNOSIS_MAX_LENGTH,
+  OPTION_DIAGNOSIS_MIN_LENGTH,
+  OPTION_LABELS,
+  QUESTION_INDICATORS_MAX,
+  QUESTION_INDICATORS_MIN,
+  QUESTION_ORDER_MIN,
+  QUESTION_POINTS_MAX,
+  QUESTION_POINTS_MIN,
+  QUESTION_STEM_MAX_LENGTH,
+  TIME_LIMIT_MAX_SECONDS,
+  TIME_LIMIT_MIN_SECONDS,
+  VOID_REASON_MAX_LENGTH,
+  VOID_REASON_MIN_LENGTH,
+  assessmentFields,
+  bankFilterSchema,
+  deleteQuestionSchema,
+  grantRetakeSchema,
+  parseBankFilter,
+  parseDeleteQuestion,
+  parseGrantRetake,
+  parseSaveMeta,
+  parseSaveOptions,
+  parseSaveQuestion,
+  parseSubmitAttempt,
+  parseVoidAttempt,
+  saveMetaSchema,
+  saveOptionsSchema,
+  saveQuestionSchema,
+  submitAttemptSchema,
+  voidAttemptSchema,
+  type BankFilter,
+  type DeleteQuestion,
+  type GrantRetake,
+  type SaveMeta,
+  type SaveOptions,
+  type SaveQuestion,
+  type SubmitAttempt,
+  type SubmitAttemptContext,
+  type ValidationIssue,
+  type ValidationResult,
+  type VoidAttempt,
+} from './schema';

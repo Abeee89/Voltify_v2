@@ -72,8 +72,8 @@ is DONE only when its milestone's Definition of Done is met).
 | T04-006 | M04 | Call log (`ai_calls`) with NFR-OBS-001 six fields | NFR-OBS-001 | OPEN |
 | T04-007 | M04 | Fallback path (FR-AI-014) | FR-AI-014 | OPEN |
 | T04-008 | M04 | Contract tests with stubbed adapter | FR-AI-001 | OPEN |
-| T05-001 | M05 | Assessment schema (assessments, questions, options) | FR-ASSESS-001–003 | OPEN |
-| T05-002 | M05 | Item authoring + diagnosis validation | FR-ASSESS-001, 002 | OPEN |
+| T05-001 | M05 | Assessment schema (assessments, questions, options) | FR-ASSESS-001–003 | IN PROGRESS — C05-01: eight tables, three new enums plus the reused `cognitive_level`, and migration `0007` generated; application to a branch BLOCKED without `DATABASE_URL` |
+| T05-002 | M05 | Item authoring + diagnosis validation | FR-ASSESS-001, 002 | IN PROGRESS — C05-01: validators and four authoring operations implemented; 25 unit tests PASS, I-501/I-502 BLOCKED, audit row waits on F-126 |
 | T05-003 | M05 | Publication to a class + scheduling | FR-ASSESS-004 | OPEN |
 | T05-004 | M05 | Attempt lifecycle (start, timeout, single active) | FR-ASSESS-005 | OPEN |
 | T05-005 | M05 | Submission idempotency + retake approval | FR-ASSESS-009 | OPEN |
@@ -166,4 +166,4 @@ is DONE only when its milestone's Definition of Done is met).
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-18
+Last Updated: 2026-12-20

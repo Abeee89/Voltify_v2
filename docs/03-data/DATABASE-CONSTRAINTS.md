@@ -26,7 +26,7 @@ belongs in the service when the decision needs the request's actor or two aggreg
 | `module_status` | `draft`, `published`, `archived` | `draft` → `published` → `archived`; republication is `archived` → `published` with a new content revision |
 | `section_content_type` | `text`, `formula`, `example`, `procedure`, `diagram` | Free among values while drafting |
 | `cognitive_level` | `c1`, `c2`, `c3`, `c4` | Free; used for diagnostics, not for gating |
-| `assessment_type` | `pretest`, `quiz`, `posttest` | Immutable after publication |
+| `assessment_type` | `pretest`, `quiz`, `posttest` | Immutable after the first attempt |
 | `assessment_status` | `draft`, `published`, `closed`, `archived` | Linear; `closed` is irreversible except by archiving |
 | `attempt_status` | `in_progress`, `submitted`, `expired`, `voided` | `in_progress` → `submitted` or `expired`; `submitted` → `voided` only by a teacher action that is audited |
 | `event_type` | eight values listed in `DATA-DICTIONARY.md` | Append-only |
@@ -184,6 +184,7 @@ belongs in the service when the decision needs the request's actor or two aggreg
 | `assessment_attempts` | Positive window | `expires_at > started_at` |
 | `assessment_attempts` | Submitted implies timestamp | `status <> 'submitted' OR submitted_at IS NOT NULL` |
 | `assessment_attempts` | Ordered timeline | `submitted_at IS NULL OR submitted_at >= started_at` |
+| `assessment_attempts` | Bounded submit key | `submit_idempotency_key IS NULL OR char_length(submit_idempotency_key) BETWEEN 16 AND 64` |
 | `student_answers` | Unanswered rows carry no verdict | `selected_option_id IS NOT NULL OR is_correct IS NULL` |
 | `assessment_results` | Bounds | `max_score > 0 AND score >= 0 AND score <= max_score AND percentage BETWEEN 0 AND 100` |
 | `ai_evaluations` | Revision floor | `revision >= 1` |

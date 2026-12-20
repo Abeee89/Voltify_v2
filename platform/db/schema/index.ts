@@ -49,6 +49,7 @@ import {
   uuid,
   vector,
 } from 'drizzle-orm/pg-core';
+import { cognitiveLevel } from './cognitive-level';
 
 /** `citext` — case-insensitive text (`DATA-DICTIONARY.md` §2). Neon bundles the extension. */
 const citextColumn = customType<{ data: string; driverData: string }>({
@@ -385,7 +386,7 @@ export const sectionContentType = pgEnum('section_content_type', [
 ]);
 
 /** `cognitive_level` — diagnostic weight for analytics, never a gate. */
-export const cognitiveLevel = pgEnum('cognitive_level', ['c1', 'c2', 'c3', 'c4']);
+export { cognitiveLevel };
 
 // --- cp_mappings (DATA-DICTIONARY.md section 3) -----------------------------
 
@@ -733,3 +734,41 @@ export { aiQuotas, quotaScope } from './ai-quotas';
 export type { AiQuota, NewAiQuota } from './ai-quotas';
 export { aiCalls, aiFeature, aiOutcome } from './ai-calls';
 export type { AiCall, NewAiCall } from './ai-calls';
+
+// --- assessments and attempts (DATA-DICTIONARY.md §6; C05-01) -----------------
+
+export {
+  assessments,
+  questionIndicators,
+  questionOptions,
+  questions,
+  assessmentStatus,
+  assessmentType,
+} from './assessment-items';
+export type {
+  Assessment,
+  NewAssessment,
+  Question,
+  NewQuestion,
+  QuestionOption,
+  NewQuestionOption,
+  QuestionIndicator,
+  NewQuestionIndicator,
+} from './assessment-items';
+export {
+  assessmentAttempts,
+  assessmentResults,
+  retakeApprovals,
+  studentAnswers,
+  attemptStatus,
+} from './assessment-attempts';
+export type {
+  AssessmentAttempt,
+  NewAssessmentAttempt,
+  AssessmentResult,
+  NewAssessmentResult,
+  RetakeApproval,
+  NewRetakeApproval,
+  StudentAnswer,
+  NewStudentAnswer,
+} from './assessment-attempts';

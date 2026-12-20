@@ -230,7 +230,7 @@ enum definitions are consolidated in `DATABASE-CONSTRAINTS.md`; indexes in `INDE
 | :--- | :--- | :--- | :--- | :--- |
 | id | uuid | no | gen_random_uuid() | Primary key |
 | assessment_id | uuid | no | — | FK to `assessments`, cascade while draft |
-| topic_tag | text | no | — | One of the six curriculum topics |
+| topic_tag | text | no | — | One of the approved curriculum topic tags (`APPROVED_TOPIC_TAGS`) |
 | cognitive_level | cognitive_level | no | — | Diagnostic weight for analytics |
 | stem_markdown | text | no | — | Question text, sanitised |
 | points | numeric(4,2) | no | 1 | Summed into the result maximum |
@@ -269,6 +269,7 @@ enum definitions are consolidated in `DATABASE-CONSTRAINTS.md`; indexes in `INDE
 | started_at | timestamptz | no | now() | |
 | expires_at | timestamptz | no | — | Earliest of the close time and the start plus the time limit |
 | submitted_at | timestamptz | yes | — | |
+| submit_idempotency_key | text | yes | — | Null, or 16–64 characters; decides replay vs `CONFLICT` (`R-508`) |
 
 ### student_answers
 
