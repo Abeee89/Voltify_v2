@@ -6,7 +6,7 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C05-01] - [Assessment schema, item authoring and diagnosis validation].
+Implement [C05-02] - [Publication and scheduling to one class].
 
 
 
