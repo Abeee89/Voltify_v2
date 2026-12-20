@@ -6,7 +6,7 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C04-03] - [Retrieval (pgvector)].
+Implement [C04-04] - [Schema validation and sanitisation].
 
 
 
