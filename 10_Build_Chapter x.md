@@ -6,7 +6,7 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C06-01] - [Evaluation orchestration and persistence].
+Implement [C06-02] - [Narrative composition and validation].
 
 
 
