@@ -2,7 +2,7 @@
 
 Milestone: M05
 Owner: Teacher (authoring, publication, retake); the attempt path is student-facing
-Requirement IDs: FR-ASSESS-001, FR-ASSESS-002, FR-ASSESS-003, FR-ASSESS-004, FR-ASSESS-005, FR-ASSESS-006, FR-ASSESS-009
+Requirement IDs: FR-ASSESS-001, FR-ASSESS-002, FR-ASSESS-003, FR-ASSESS-004, FR-ASSESS-005, FR-ASSESS-006, FR-ASSESS-008, FR-ASSESS-009, FR-ASSESS-010
 
 ## Purpose
 
@@ -15,14 +15,16 @@ moves the assessment authoring, attempt and deterministic scoring criteria of `S
 and `PRD.md` §3.5.
 
 Question-bank filters, item reuse and per-item distribution (`FR-ASSESS-008`, `FR-ASSESS-010`)
-belong to chapter C05-06 and are not implemented by this specification. Student review and
-answer-key projection are specified in `ASSESSMENT-REVIEW-SPEC.md`.
+are implemented as actor-based module operations in `listQuestionBank`, `reuseQuestion` and
+`getItemDistribution` (see `ASSESSMENT-API-SPEC.md`), with pure helpers in `bank.ts` and
+`distribution.ts`. Student review and answer-key projection are specified in
+`ASSESSMENT-REVIEW-SPEC.md`.
 
 ## Actors
 
 | Actor | Role in this feature | Access boundary |
 | :--- | :--- | :--- |
-| Teacher | Authors metadata, questions and four options; publishes or closes an assessment; voids an attempt; grants a retake | `AUTH-RBAC.md` §4 OP-ASSESS-01..07, OP-ASSESS-10 — role `teacher` **and** `assessments.class_id = classes.id AND classes.teacher_id = $actor AND classes.archived_at IS NULL`; a foreign or archived assessment is `NOT_FOUND` |
+| Teacher | Authors metadata, questions and four options; publishes or closes an assessment; voids an attempt; grants a retake; lists/reuses their question bank and reads per-item distribution | `AUTH-RBAC.md` §4 OP-ASSESS-01..07, OP-ASSESS-10 — role `teacher` **and** `assessments.class_id = classes.id AND classes.teacher_id = $actor AND classes.archived_at IS NULL`; a foreign or archived assessment is `NOT_FOUND`; the C05-06 module operations reuse the same ownership predicate and add no OP id |
 | Student | Starts and submits their own attempt | OP-ASSESS-08/09 — role `student`; start requires a live enrollment in the assessment's class, submit requires `assessment_attempts.student_id = $actor` |
 | Admin | No role in this feature | The assessment operations answer `FORBIDDEN` for `admin` |
 
@@ -36,7 +38,9 @@ answer-key projection are specified in `ASSESSMENT-REVIEW-SPEC.md`.
 | FR-ASSESS-004 | Teacher publishes, schedules and unpublishes an assessment for one class | MUST |
 | FR-ASSESS-005 | A student attempt has a server-tracked start time, a fixed item set and a single active attempt | MUST |
 | FR-ASSESS-006 | Scoring is deterministic and computed on the server | MUST |
+| FR-ASSESS-008 | Teacher filters their own question bank by topic tag and cognitive level and reuses a question into a draft assessment | MUST |
 | FR-ASSESS-009 | Submission is idempotent and retakes happen only with teacher approval | SHOULD |
+| FR-ASSESS-010 | Teacher sees per-item option distribution with counts, shares and an explicit unanswered bucket over submitted attempts | MUST |
 
 ## User Flow
 
@@ -63,6 +67,9 @@ flowchart TD
     P -->|yes| Q[store answers, call scoreAttempt over stored rows, write one result]
     Q --> R[return stored result]
     R --> S[action:assessment.grantRetake by owning teacher]
+    R --> T[listQuestionBank and reuseQuestion]
+    S --> T
+    T --> U[getItemDistribution]
 ```
 
 ## Acceptance Criteria
@@ -102,6 +109,17 @@ flowchart TD
   and moves only the attempt to `voided`.
 - An attempt payload returned by `startAttempt` never contains an `is_correct` or
   `distractor_diagnosis` column (`A-10`, `NFR-SEC-002`).
+- FR-ASSESS-008: `listQuestionBank` returns only the owning teacher's questions from
+  non-archived classes with exact optional `topic_tag` and `cognitive_level` equality filters;
+  `reuseQuestion` copies stem, topic, cognitive level, points, indicators and options into fresh
+  rows of an owned draft assessment (new ids, `order_index` appended, source untouched), refuses a
+  non-draft target with `CONFLICT`, foreign/missing rows with `NOT_FOUND`, and a non-teacher with
+  `FORBIDDEN`.
+- FR-ASSESS-010: `getItemDistribution` is available only to the owning teacher; the denominator
+  is the count of `submitted` attempts (in-progress, expired and voided attempts excluded); each
+  item reports option counts and shares plus `unanswered`, option counts plus unanswered equal the
+  submitted count, the shares sum to 1 (or 0 when no attempt was submitted), and no answer key is
+  returned.
 
 ## Error and Empty States
 
@@ -116,6 +134,10 @@ flowchart TD
 | Closing a draft, or publishing a closed/archived assessment | "Asesmen yang belum terbit tidak dapat ditutup." / "Asesmen sudah ditutup atau diarsipkan." | 409 `CONFLICT`, `fields.assessment_id` |
 | Authoring a non-draft assessment | "Asesmen yang bukan draf tidak dapat diubah." | 409 `CONFLICT`, `fields.question_id`/`fields.assessment_id` |
 | Changing assessment type after an attempt exists | "Jenis asesmen tidak dapat diubah setelah ada peserta yang mencoba." | 409 `CONFLICT`, `fields.type` |
+| Reusing a question into a non-draft assessment | "Asesmen yang bukan draf tidak dapat diubah." | 409 `CONFLICT`, `fields.target_assessment_id` |
+| Invalid bank filter, or malformed reuse ids | "Periksa kembali data yang Anda isi." | 422 `VALIDATION_FAILED`, `fields.*` |
+| Distribution requested with malformed/foreign/missing assessment id | "Data yang Anda cari tidak ditemukan atau bukan milik Anda." | 404 `NOT_FOUND`, no `fields` |
+| Distribution with no submitted attempts yet | Zero counts and zero shares for every option and `unanswered` | 200-shaped result, `submitted_attempts: 0` |
 | Deleting a question or option retained by answers | "Soal atau pilihan ini sudah dipakai pada percobaan siswa." | 409 `CONFLICT`, `fields.question_id` / `fields.options` |
 | Submit a voided attempt, or submit with a different idempotency key | "Percobaan yang dibatalkan tidak dapat dikumpulkan." / "Percobaan ini sudah dikumpulkan dengan kunci idempotensi yang berbeda." | 409 `CONFLICT`, stored result carried for the key conflict |
 | Submit after expiry with no saved answer | "Asesmen sudah ditutup." | `ASSESSMENT_CLOSED`; attempt becomes `expired` |
@@ -129,9 +151,9 @@ flowchart TD
 | Entity | Operation | Ownership rule enforced |
 | :--- | :--- | :--- |
 | `assessments` | insert / read / update (`status`, timestamps, metadata) | teacher owns the class (`classes.teacher_id = $actor AND classes.archived_at IS NULL`) |
-| `questions`, `question_options`, `question_indicators` | insert / read / update / delete while draft | the question's assessment belongs to an owned, non-archived class; draft writes refuse a non-draft assessment |
-| `assessment_attempts` | insert / read / update (`status`, `submitted_at`, `submit_idempotency_key`) | student owns the attempt; teacher reaches attempts only through an owned class |
-| `student_answers` | insert / read | the attempt belongs to the submitting student; question and option ids must belong to the attempt's assessment |
+| `questions`, `question_options`, `question_indicators` | insert / read / update / delete while draft; bank read; reuse copies into a draft | the question's assessment belongs to an owned, non-archived class; draft writes and reuse target refuse a non-draft assessment; source rows are never shared |
+| `assessment_attempts` | insert / read / update (`status`, `submitted_at`, `submit_idempotency_key`); distribution read | student owns the attempt; teacher reaches attempts only through an owned class; distribution counts only `submitted` attempts |
+| `student_answers` | insert / read; distribution read | the attempt belongs to the submitting student; question and option ids must belong to the attempt's assessment; distribution reads answers of submitted attempts only |
 | `assessment_results` | insert / read (one row per attempt) | written only inside the locked submission transaction; fresh reads use `projectStoredResult` |
 | `retake_approvals` | insert / read / update (`used_by_attempt_id`) | teacher owns the class; student enrollment and an existing attempt are checked before grant |
 | `classes`, `class_enrollments` | read | teacher class ownership or student live enrollment is checked inside the query |
@@ -151,6 +173,9 @@ reports. The M10 `notifications` table is not built, so publication takes the in
 | Unit (Vitest) | `tests/unit/assessment/policy.test.ts` — U-510, U-511 timing predicates and state machine | FR-ASSESS-005, FR-ASSESS-009 |
 | Unit (Vitest) | `tests/unit/scoring/score.test.ts` — U-501..U-505 deterministic scoring | FR-ASSESS-006 |
 | Integration | `tests/integration/assessment/attempts.test.ts` — I-504..I-507, I-509..I-511, I-508 tamper | FR-ASSESS-005, FR-ASSESS-006, FR-ASSESS-009; BLOCKED without `DATABASE_URL` |
+| Unit (Vitest) | `tests/unit/assessment/bank.test.ts` — U-514 bank filter, U-516 reuse clone payload | FR-ASSESS-008 |
+| Unit (Vitest) | `tests/unit/assessment/distribution.test.ts` — U-515 per-item counts, shares, unanswered and attempt-status exclusions | FR-ASSESS-010 |
+| Integration | `tests/integration/assessment/bank-distribution.test.ts` — I-513 distribution and I-514 bank/reuse | FR-ASSESS-008, FR-ASSESS-010; BLOCKED without `DATABASE_URL` |
 | Integration | `tests/integration/assessment/review.test.ts` or the I-512 case in `attempts.test.ts` — key-free closure gate | FR-ASSESS-007, `A-10`; BLOCKED without `DATABASE_URL` |
 | E2E (Playwright) | `tests/e2e/` assessment journeys | DEFERRED with the M00 scaffold and current test-plan row E-501..E-503 |
 

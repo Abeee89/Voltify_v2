@@ -488,10 +488,33 @@ export function parseReviewAttempt(
 ): ValidationResult<z.infer<typeof reviewAttemptSchema>> {
   return toResult(reviewAttemptSchema, input);
 }
+
+export const reuseQuestionSchema = z.object({
+  source_question_id: z.uuid('Soal tidak dikenali.'),
+  target_assessment_id: z.uuid('Asesmen tidak dikenali.'),
+});
+
+export function parseReuseQuestion(
+  input: unknown,
+): ValidationResult<z.infer<typeof reuseQuestionSchema>> {
+  return toResult(reuseQuestionSchema, input);
+}
+
+export const getItemDistributionSchema = z.object({
+  assessment_id: z.uuid('Asesmen tidak dikenali.'),
+});
+
+export function parseGetItemDistribution(
+  input: unknown,
+): ValidationResult<z.infer<typeof getItemDistributionSchema>> {
+  return toResult(getItemDistributionSchema, input);
+}
+
 export const bankFilterSchema = z.object({
   topic_tag: z.enum(APPROVED_TOPIC_TAGS, 'Pilih topik yang tersedia.').optional(),
   cognitive_level: z.enum(COGNITIVE_LEVELS, 'Pilih tingkat kognitif yang valid.').optional(),
 });
+
 
 export function parseBankFilter(
   input: unknown,
@@ -512,3 +535,5 @@ export type SubmitAttempt = z.infer<typeof submitAttemptSchema>;
 export type BankFilter = z.infer<typeof bankFilterSchema>;
 export type StartAttempt = z.infer<typeof startAttemptSchema>;
 export type ReviewAttempt = z.infer<typeof reviewAttemptSchema>;
+export type ReuseQuestion = z.infer<typeof reuseQuestionSchema>;
+export type GetItemDistribution = z.infer<typeof getItemDistributionSchema>;

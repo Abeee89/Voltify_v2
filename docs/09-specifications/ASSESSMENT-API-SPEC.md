@@ -17,14 +17,16 @@ is `FORBIDDEN`. No role check is performed in the UI: the screens render what th
 
 This file restates the frozen contracts of `API-SPEC.md` §7 and §11 as implemented in
 `modules/assessment/schema.ts`, `modules/assessment/service.ts`, `modules/assessment/policy.ts`,
-`modules/assessment/projection.ts` and `modules/assessment/scoring.ts`. It creates no new
-operation id. The module functions live in
-`service.ts` (`server-only`), re-exported by `modules/assessment/index.ts`; pure schemas and
-limits live in `schema.ts`; pure projections live in `projection.ts`; score arithmetic lives only
-in `scoring.ts`.
+`modules/assessment/projection.ts`, `modules/assessment/scoring.ts`, `modules/assessment/bank.ts`
+and `modules/assessment/distribution.ts`. It creates no new operation id. The module functions
+live in `service.ts` (`server-only`), re-exported by `modules/assessment/index.ts`; pure schemas
+and limits live in `schema.ts`; pure projections live in `projection.ts`; score arithmetic lives
+only in `scoring.ts`; the pure bank filter/clone and distribution aggregator live in `bank.ts` and
+`distribution.ts`.
 
-Question-bank filters and per-item distribution (`FR-ASSESS-008`, `FR-ASSESS-010`) are chapter
-C05-06. They add no frozen operation id and are not claimed as implemented in this file.
+Question-bank filters, reuse and per-item distribution (`FR-ASSESS-008`, `FR-ASSESS-010`) are
+chapter C05-06. They add no frozen operation id and are implemented as actor-based module
+operations documented below; their pages remain DEFERRED with the M00 scaffold.
 
 `audit_logs` does not exist in this repository (F-126), so the audit clauses of OP-ASSESS-04/05/06/07/10
 remain PARTIAL. The M10 `notifications` table does not exist; `publishAssessment` takes the
@@ -576,6 +578,50 @@ interface OkResult { ok: true; }
 | per user (`API-SPEC.md` §12 default write) | 60 | 1 min | 429 `RATE_LIMITED` |
 
 Audit `attempt.void` is PARTIAL (F-126).
+
+## Module Operations: Question Bank, Reuse and Distribution (C05-06)
+
+These actor-based module functions add no frozen `OP-ASSESS-*` identifier (`API-SPEC.md` §7
+unchanged) and are not page routes. Each re-checks `actor.role === 'teacher'` and the owning
+class predicate server-side (`classes.teacher_id = $actor AND classes.archived_at IS NULL`); a
+non-teacher actor is `FORBIDDEN`. The pure schemas are `bankFilterSchema`,
+`reuseQuestionSchema` and `getItemDistributionSchema`.
+
+### listQuestionBank(actor, filter?)
+
+| Field | Value |
+| :--- | :--- |
+| **Role Permissions** | `teacher`; returns only questions whose assessment belongs to an owned, non-archived class (all assessment statuses) |
+| **Input** | `filter?: { topic_tag?: APPROVED_TOPIC_TAGS; cognitive_level?: 'c1' \| 'c2' \| 'c3' \| 'c4' }` |
+| **Query** | Exact equality predicates on `questions.topic_tag` and `questions.cognitive_level` (served by `questions_topic_idx`); deterministic order by topic, level, `order_index`, id |
+| **Response** | `{ items: QuestionBankItem[] }` with explicit safe columns `id`, `assessment_id`, `class_id`, `topic_tag`, `cognitive_level`, `stem_markdown`, `points`, `order_index` |
+| **Errors** | Non-teacher `FORBIDDEN`; invalid filter `VALIDATION_FAILED` with field clauses |
+
+### reuseQuestion(actor, { sourceQuestionId, targetAssessmentId })
+
+| Field | Value |
+| :--- | :--- |
+| **Role Permissions** | `teacher`; both source question and target assessment must belong to owned, non-archived classes; target assessment must be `draft` |
+| **Input** | `{ sourceQuestionId: string; targetAssessmentId: string }` (both UUIDs) |
+| **Behaviour** | One transaction locks the target assessment row (`FOR UPDATE`), copies stem, topic tag, cognitive level, points, indicators and all options into fresh question/indicator/option rows with new ids and `order_index = max(target order_index) + 1`; the source row is never updated or shared |
+| **Response** | `{ question_id: string }` |
+| **Errors** | Non-teacher `FORBIDDEN`; malformed ids `VALIDATION_FAILED`; foreign/missing source or target `NOT_FOUND`; non-draft target `CONFLICT` with `fields.target_assessment_id`; duplicate order race `CONFLICT` with `fields.order_index` |
+
+### getItemDistribution(actor, { assessmentId })
+
+| Field | Value |
+| :--- | :--- |
+| **Role Permissions** | `teacher` and owning, non-archived class of the assessment |
+| **Input** | `{ assessmentId: string }` |
+| **Denominator** | Only attempts with `status = 'submitted'`; `in_progress`, `expired` and `voided` attempts are excluded |
+| **Response** | `{ assessment_id, submitted_attempts, items }`; each item has `{ question_id, order_index, stem_markdown, options, unanswered }`, options are ordered A–D and carry `{ option_id, label, text_markdown, count, share }`, `unanswered` carries `{ count, share }` |
+| **Share rule** | `share = count / submitted_attempts` (0 for every bucket when `submitted_attempts = 0`); per item, option counts plus `unanswered.count` equal `submitted_attempts` and the shares sum to 1 |
+| **Key safety** | No `is_correct` or `distractor_diagnosis` is selected or returned; the result is safe before closure |
+| **Errors** | Non-teacher `FORBIDDEN`; malformed/foreign/missing assessment `NOT_FOUND` |
+
+All three operations are module reads/writes with no `API-SPEC.md` §12 rate-limit bucket of their
+own; the action/page layer, when built, applies the frozen bucket. No audit row is written
+(`audit_logs` is absent, F-126).
 
 ## Server-Rendered Read Surfaces
 

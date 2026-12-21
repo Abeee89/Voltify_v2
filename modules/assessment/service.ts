@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, desc, eq, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { db, type Db } from '@/platform/db/client';
 import {
   assessmentAttempts,
@@ -17,11 +17,14 @@ import { AppError, isAppError } from '@/platform/errors/app-error';
 import { requireRole, type Actor } from '@/modules/identity';
 import {
   assessmentFields,
+  parseBankFilter,
   parseCloseAssessment,
   parseDeleteQuestion,
+  parseGetItemDistribution,
   parseGrantRetake,
   parsePublishAssessment,
   parseReviewAttempt,
+  parseReuseQuestion,
   parseSaveMeta,
   parseSaveOptions,
   parseSaveQuestion,
@@ -57,6 +60,19 @@ import {
   type ProjectionRow,
   type TeacherResultsProjection,
 } from './projection';
+import { buildQuestionClone, filterQuestionBank, type QuestionBankItem } from './bank';
+import {
+  aggregateItemDistribution,
+  type ItemDistribution,
+} from './distribution';
+
+export type { QuestionBankItem } from './bank';
+export type {
+  DistributionBucket,
+  DistributionItemView,
+  DistributionOptionView,
+  ItemDistribution,
+} from './distribution';
 
 export type {
   AttemptItemView,
@@ -1424,4 +1440,277 @@ export async function grantRetake(
       throw error;
     }
   });
+}
+
+// --- C05-06: question bank, reuse and distribution ---------------------------
+
+export interface QuestionBankResult {
+  readonly items: readonly QuestionBankItem[];
+}
+
+export interface ItemDistributionResult extends ItemDistribution {
+  readonly assessment_id: string;
+}
+
+export interface ReuseQuestionInput {
+  readonly sourceQuestionId: string;
+  readonly targetAssessmentId: string;
+}
+
+export interface ItemDistributionInput {
+  readonly assessmentId: string;
+}
+
+/**
+ * T05-008 / FR-ASSESS-008: list the calling teacher's own questions, optionally narrowed by one
+ * topic tag and one cognitive level. The two equality predicates match `questions_topic_idx`;
+ * archived classes are outside the teacher's ownership scope.
+ */
+export async function listQuestionBank(
+  actor: Actor,
+  filter: unknown = {},
+): Promise<QuestionBankResult> {
+  if (actor.role !== 'teacher') throw new AppError('FORBIDDEN');
+  const parsed = parseBankFilter(filter);
+  if (!parsed.ok) throw validationError(parsed.errors);
+  const data = parsed.value;
+
+  const rows = await db
+    .select({
+      id: questions.id,
+      assessment_id: questions.assessment_id,
+      class_id: assessments.class_id,
+      topic_tag: questions.topic_tag,
+      cognitive_level: questions.cognitive_level,
+      stem_markdown: questions.stem_markdown,
+      points: questions.points,
+      order_index: questions.order_index,
+    })
+    .from(questions)
+    .innerJoin(assessments, eq(questions.assessment_id, assessments.id))
+    .innerJoin(classes, eq(assessments.class_id, classes.id))
+    .where(
+      and(
+        eq(classes.teacher_id, actor.userId),
+        isNull(classes.archived_at),
+        data.topic_tag === undefined ? undefined : eq(questions.topic_tag, data.topic_tag),
+        data.cognitive_level === undefined
+          ? undefined
+          : eq(questions.cognitive_level, data.cognitive_level),
+      ),
+    )
+    .orderBy(
+      asc(questions.topic_tag),
+      asc(questions.cognitive_level),
+      asc(questions.order_index),
+      asc(questions.id),
+    );
+  return { items: filterQuestionBank(rows, data) };
+}
+
+/**
+ * T05-008 / FR-ASSESS-008: copy one owned source question into a draft assessment of the same
+ * teacher. The source row is never shared: the clone receives new question, indicator and option
+ * ids, and its `order_index` is appended after the target assessment's current maximum.
+ */
+export async function reuseQuestion(
+  actor: Actor,
+  input: ReuseQuestionInput,
+): Promise<QuestionIdResult> {
+  if (actor.role !== 'teacher') throw new AppError('FORBIDDEN');
+  const raw = (input ?? {}) as Partial<ReuseQuestionInput>;
+  const parsed = parseReuseQuestion({
+    source_question_id: raw.sourceQuestionId,
+    target_assessment_id: raw.targetAssessmentId,
+  });
+  if (!parsed.ok) throw validationError(parsed.errors);
+  const { source_question_id, target_assessment_id } = parsed.value;
+
+  try {
+    return await db.transaction(async (tx) => {
+      const [target] = await tx
+        .select({ id: assessments.id, status: assessments.status })
+        .from(assessments)
+        .innerJoin(classes, eq(assessments.class_id, classes.id))
+        .where(
+          and(
+            eq(assessments.id, target_assessment_id),
+            eq(classes.teacher_id, actor.userId),
+            isNull(classes.archived_at),
+          ),
+        )
+        .for('update')
+        .limit(1);
+      if (target === undefined) throw new AppError('NOT_FOUND');
+      if (target.status !== 'draft') {
+        throw new AppError('CONFLICT', {
+          fields: { target_assessment_id: DRAFT_ONLY_MESSAGE },
+        });
+      }
+
+      const [source] = await tx
+        .select({
+          id: questions.id,
+          topic_tag: questions.topic_tag,
+          cognitive_level: questions.cognitive_level,
+          stem_markdown: questions.stem_markdown,
+          points: questions.points,
+        })
+        .from(questions)
+        .innerJoin(assessments, eq(questions.assessment_id, assessments.id))
+        .innerJoin(classes, eq(assessments.class_id, classes.id))
+        .where(
+          and(
+            eq(questions.id, source_question_id),
+            eq(classes.teacher_id, actor.userId),
+            isNull(classes.archived_at),
+          ),
+        )
+        .limit(1);
+      if (source === undefined) throw new AppError('NOT_FOUND');
+
+      const indicators = await tx
+        .select({
+          indicator_code: questionIndicators.indicator_code,
+          indicator_text: questionIndicators.indicator_text,
+        })
+        .from(questionIndicators)
+        .where(eq(questionIndicators.question_id, source.id))
+        .orderBy(asc(questionIndicators.indicator_code));
+      const options = await tx
+        .select({
+          label: questionOptions.label,
+          text_markdown: questionOptions.text_markdown,
+          is_correct: questionOptions.is_correct,
+          distractor_diagnosis: questionOptions.distractor_diagnosis,
+        })
+        .from(questionOptions)
+        .where(eq(questionOptions.question_id, source.id))
+        .orderBy(asc(questionOptions.label));
+
+      const [orderRow] = await tx
+        .select({ max: sql<number>`coalesce(max(${questions.order_index}), 0)::int` })
+        .from(questions)
+        .where(eq(questions.assessment_id, target.id));
+      const orderIndex = Number(orderRow?.max ?? 0) + 1;
+
+      const clone = buildQuestionClone(source, indicators, options);
+      const [created] = await tx
+        .insert(questions)
+        .values({
+          assessment_id: target.id,
+          topic_tag: clone.topic_tag,
+          cognitive_level: clone.cognitive_level,
+          stem_markdown: clone.stem_markdown,
+          points: clone.points,
+          order_index: orderIndex,
+        })
+        .returning({ id: questions.id });
+      if (created === undefined) throw new AppError('INTERNAL');
+
+      if (clone.indicators.length > 0) {
+        await tx.insert(questionIndicators).values(
+          clone.indicators.map((indicator) => ({
+            question_id: created.id,
+            indicator_code: indicator.indicator_code,
+            indicator_text: indicator.indicator_text,
+          })),
+        );
+      }
+      if (clone.options.length > 0) {
+        await tx.insert(questionOptions).values(
+          clone.options.map((option) => ({
+            question_id: created.id,
+            label: option.label,
+            text_markdown: option.text_markdown,
+            is_correct: option.is_correct,
+            distractor_diagnosis: option.distractor_diagnosis,
+          })),
+        );
+      }
+      return { question_id: created.id };
+    });
+  } catch (error) {
+    translateQuestionWrite(error);
+  }
+}
+
+/**
+ * T05-009 / FR-ASSESS-010: per-item option counts and shares over the assessment's submitted
+ * (not voided) attempts, plus an explicit unanswered bucket. In-progress, expired and voided
+ * attempts never enter the denominator. No answer key is included, so the result is safe to
+ * compute before closure; the teacher result projection remains the key-gated surface.
+ */
+export async function getItemDistribution(
+  actor: Actor,
+  input: ItemDistributionInput,
+): Promise<ItemDistributionResult> {
+  if (actor.role !== 'teacher') throw new AppError('FORBIDDEN');
+  const raw = (input ?? {}) as Partial<ItemDistributionInput>;
+  const parsed = parseGetItemDistribution({ assessment_id: raw.assessmentId });
+  if (!parsed.ok) throw new AppError('NOT_FOUND');
+  const assessmentId = parsed.value.assessment_id;
+
+  const [owned] = await db
+    .select({ id: assessments.id, class_id: assessments.class_id })
+    .from(assessments)
+    .innerJoin(classes, eq(assessments.class_id, classes.id))
+    .where(
+      and(
+        eq(assessments.id, assessmentId),
+        eq(classes.teacher_id, actor.userId),
+        isNull(classes.archived_at),
+      ),
+    )
+    .limit(1);
+  if (owned === undefined) throw new AppError('NOT_FOUND');
+
+  const itemRows = await db
+    .select({
+      question_id: questions.id,
+      order_index: questions.order_index,
+      stem_markdown: questions.stem_markdown,
+      option_id: questionOptions.id,
+      label: questionOptions.label,
+      text_markdown: questionOptions.text_markdown,
+    })
+    .from(questions)
+    .leftJoin(questionOptions, eq(questionOptions.question_id, questions.id))
+    .where(eq(questions.assessment_id, owned.id))
+    .orderBy(asc(questions.order_index), asc(questionOptions.label));
+
+  const attemptRows = await db
+    .select({
+      attempt_id: assessmentAttempts.id,
+      status: assessmentAttempts.status,
+    })
+    .from(assessmentAttempts)
+    .where(
+      and(
+        eq(assessmentAttempts.class_id, owned.class_id),
+        eq(assessmentAttempts.assessment_id, owned.id),
+      ),
+    );
+
+  const submittedIds = attemptRows
+    .filter((attempt) => attempt.status === 'submitted')
+    .map((attempt) => attempt.attempt_id);
+  const answerRows =
+    submittedIds.length === 0
+      ? []
+      : await db
+          .select({
+            attempt_id: studentAnswers.attempt_id,
+            question_id: studentAnswers.question_id,
+            selected_option_id: studentAnswers.selected_option_id,
+          })
+          .from(studentAnswers)
+          .where(inArray(studentAnswers.attempt_id, submittedIds));
+
+  const aggregate = aggregateItemDistribution(itemRows, attemptRows, answerRows);
+  return {
+    assessment_id: owned.id,
+    submitted_attempts: aggregate.submitted_attempts,
+    items: aggregate.items,
+  };
 }
