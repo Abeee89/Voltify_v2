@@ -7,15 +7,23 @@
  */
 
 export {
+  approveRemedialSet,
   evaluateAttempt,
   getEvaluationForAttempt,
+  getRemedialQuiz,
   proposeRemedialSet,
+  rejectRemedialSet,
+  submitRemedialQuiz,
   type AttemptEvaluationResult,
   type EvaluateAttemptInput,
   type ProposeRemedialSetInput,
   type ProposeRemedialSetResult,
+  type RemedialDecisionResult,
   type RemedialProposalItems,
+  type RemedialQuiz,
+  type RemedialQuizSet,
   type StoredEvaluation,
+  type SubmitRemedialQuizResult,
 } from './service';
 
 export {
@@ -32,12 +40,17 @@ export {
   REMEDIAL_ITEM_MAX,
   deriveWeakTopics,
   weakestTopic,
+  canComplete,
+  canDecide,
+  canDecideRemedialSet,
   canRegenerate,
-  nextRevision,
-  canViewEvaluation,
   canRegenerateEvaluation,
-  type FeedbackActor,
+  canViewEvaluation,
+  canViewRemedialQuiz,
+  nextRevision,
   type EvaluationAccessTarget,
+  type FeedbackActor,
+  type RemedialStatus,
   type TopicOutcome,
 } from './policy';
 
@@ -64,6 +77,9 @@ export type {
   FeedbackAttemptStatus,
   AttemptResultFigures,
   ItemOutcome,
+  QuizOption,
+  QuizQuestion,
+  RemedialSetTarget,
   TopicBankQuestion,
   TopicTargets,
   MisconceptionRow,

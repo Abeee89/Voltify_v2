@@ -180,6 +180,12 @@ function makeDeps(fixture: AttemptFixture, options: DepsOptions = {}) {
           { questionId: questionTwoId, topicTag: 'hukum-ohm' },
         ];
       },
+      async getRemedialSetForActor() {
+        return null;
+      },
+      async getRemedialQuizItems() {
+        return [];
+      },
     },
     aiCore: {
       async checkQuota() {

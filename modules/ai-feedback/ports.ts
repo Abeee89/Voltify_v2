@@ -8,6 +8,7 @@
 
 import type { Actor } from '@/modules/identity';
 import type { Db } from '@/platform/db/client';
+import type { RemedialStatus } from './policy';
 
 /** Transaction handle passed to transaction-scoped notification and audit writers. */
 export type FeedbackTransaction = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -22,6 +23,25 @@ export interface FeedbackAttempt {
   readonly assessmentTitle: string;
   readonly status: FeedbackAttemptStatus;
   readonly submittedAt: Date | null;
+  readonly teacherId?: string;
+  readonly classTeacherId?: string;
+}
+
+/**
+ * One remedial set as the lifecycle and serving paths need it. `attemptId` is the attempt the
+ * set's evaluation belongs to (the approval notification's dedupe key), and
+ * `teacherId`/`classTeacherId` is the owner of the set's student's class.
+ */
+export interface RemedialSetTarget {
+  readonly setId: string;
+  readonly evaluationId: string;
+  readonly attemptId: string;
+  readonly studentId: string;
+  readonly classId: string;
+  readonly topicTag: string;
+  readonly status: RemedialStatus;
+  readonly approvedAt: Date | null;
+  readonly completedAt: Date | null;
   readonly teacherId?: string;
   readonly classTeacherId?: string;
 }
@@ -141,6 +161,22 @@ export interface GeneratedFeedback {
   readonly outcome: FeedbackOutcome;
 }
 
+/** Key-free micro-quiz option (`RD-AI-02`, `R-607`): label and text only, never a key. */
+export interface QuizOption {
+  readonly label: string;
+  readonly textMarkdown: string;
+}
+
+/**
+ * Key-free micro-quiz question. The type has no correctness or diagnosis field, so a projection
+ * built from it cannot leak `is_correct` or `distractor_diagnosis` (`SEC-DATA-01`, `A-10`).
+ */
+export interface QuizQuestion {
+  readonly questionId: string;
+  readonly stemMarkdown: string;
+  readonly options: readonly QuizOption[];
+}
+
 export interface AssessmentPort {
   /** Returns the attempt identity or `null` when it does not exist or the actor is not permitted. */
   getAttemptForFeedback(
@@ -153,6 +189,24 @@ export interface AssessmentPort {
     readonly classId: string;
     readonly topicTag: string;
   }): Promise<readonly TopicBankQuestion[]>;
+
+  /**
+   * The remedial-set identity plus the class ownership the decision and the quiz read need.
+   * `remedial_sets` carries `student_id` but no `class_id`, so the class of the set's student is
+   * resolved by the assessment module; `null` means missing **or** not permitted.
+   */
+  getRemedialSetForActor(
+    actor: Actor,
+    input: { readonly setId: string },
+  ): Promise<RemedialSetTarget | null>;
+
+  /**
+   * The stored questions of one set in `remedial_items.order_index` order, projected to the
+   * key-free `QuizQuestion` shape. Never returns `is_correct` or `distractor_diagnosis`.
+   */
+  getRemedialQuizItems(input: {
+    readonly setId: string;
+  }): Promise<readonly QuizQuestion[]>;
 }
 
 export interface AiCorePort {

@@ -15,8 +15,12 @@ import { AppError } from '@/platform/errors/app-error';
 import type { Actor } from '@/modules/identity';
 import { buildFallbackEvaluation } from './fallback';
 import {
+  canComplete,
+  canDecide,
+  canDecideRemedialSet,
   canRegenerateEvaluation,
   canViewEvaluation,
+  canViewRemedialQuiz,
   deriveWeakTopics,
   MASTERY_THRESHOLD_PERCENT,
   nextRevision,
@@ -24,6 +28,7 @@ import {
   REMEDIAL_ITEM_MAX,
   REMEDIAL_ITEM_MIN,
   weakestTopic,
+  type RemedialStatus,
 } from './policy';
 import { selectRemedialItems } from './selection';
 import { validateEvaluationPayload } from './validators';
@@ -41,6 +46,8 @@ import type {
   MisconceptionRow,
   Recommendation,
   RecommendationKind,
+  QuizQuestion,
+  RemedialSetTarget,
   TopicBankQuestion,
   TopicTargets,
 } from './ports';
@@ -705,4 +712,280 @@ export async function getEvaluationForAttempt(
   }
   const row = await findExistingEvaluation(attemptId);
   return row === null ? null : toStoredEvaluation(row);
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * C06-03: remedial set lifecycle (`OP-AI-02`, `OP-AI-03`) and the micro-quiz (`RD-AI-02`,
+ * `OP-AI-05`). The transition set is forward-only and nothing else: `proposed → approved`,
+ * `proposed → rejected`, `approved → completed`. `completed` and `rejected` are terminal.
+ * ------------------------------------------------------------------------------------------- */
+
+/** The only documented bound for a free-text refusal reason (`API-SPEC.md` §7 `OP-ASSESS-10`). */
+const REMEDIAL_REASON_MAX_LENGTH = 300;
+
+export interface RemedialDecisionResult {
+  readonly ok: true;
+  readonly status: 'approved' | 'rejected';
+}
+
+export interface RemedialQuizSet {
+  readonly setId: string;
+  readonly topicTag: string;
+  readonly status: RemedialStatus;
+  readonly approvedAt: Date | null;
+  readonly completedAt: Date | null;
+}
+
+export interface RemedialQuiz {
+  readonly set: RemedialQuizSet;
+  /** Empty while the set is not approved; key-free always (`R-607`, `SEC-DATA-01`). */
+  readonly items: readonly QuizQuestion[];
+}
+
+export interface SubmitRemedialQuizResult {
+  readonly ok: true;
+  readonly completedAt: Date;
+}
+
+const REMEDIAL_STATUSES: readonly RemedialStatus[] = [
+  'proposed',
+  'approved',
+  'rejected',
+  'completed',
+];
+
+function extractSetId(input: unknown): string | null {
+  if (!isRecord(input)) return null;
+  const raw = input.setId ?? input.set_id;
+  return typeof raw === 'string' && UUID_PATTERN.test(raw) ? raw : null;
+}
+
+function timestampValue(value: unknown): Date | null {
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
+  if (typeof value === 'string') {
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+  return null;
+}
+
+function normalizeRemedialSet(raw: unknown): RemedialSetTarget | null {
+  if (!isRecord(raw)) return null;
+  const setId = stringValue(raw.setId ?? raw.set_id ?? raw.id);
+  const evaluationId = stringValue(raw.evaluationId ?? raw.evaluation_id);
+  const attemptId = stringValue(raw.attemptId ?? raw.attempt_id);
+  const studentId = stringValue(raw.studentId ?? raw.student_id);
+  const classId = stringValue(raw.classId ?? raw.class_id);
+  const topicTag = stringValue(raw.topicTag ?? raw.topic_tag);
+  const status = stringValue(raw.status);
+  if (
+    setId === null ||
+    evaluationId === null ||
+    attemptId === null ||
+    studentId === null ||
+    classId === null ||
+    topicTag === null ||
+    status === null ||
+    !REMEDIAL_STATUSES.includes(status as RemedialStatus)
+  ) {
+    return null;
+  }
+  const teacherId =
+    stringValue(raw.teacherId ?? raw.teacher_id ?? raw.classTeacherId ?? raw.class_teacher_id) ??
+    undefined;
+  return {
+    setId,
+    evaluationId,
+    attemptId,
+    studentId,
+    classId,
+    topicTag,
+    status: status as RemedialStatus,
+    approvedAt: timestampValue(raw.approvedAt ?? raw.approved_at),
+    completedAt: timestampValue(raw.completedAt ?? raw.completed_at),
+    teacherId,
+  };
+}
+
+/** `OP-AI-03`'s optional `reason`; a blank value is no reason, an over-long one is a validation error. */
+function normalizeReason(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'string') {
+    throw new AppError('VALIDATION_FAILED', { fields: { reason: 'Alasan harus berupa teks.' } });
+  }
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return undefined;
+  if (trimmed.length > REMEDIAL_REASON_MAX_LENGTH) {
+    throw new AppError('VALIDATION_FAILED', {
+      fields: { reason: `Alasan maksimal ${REMEDIAL_REASON_MAX_LENGTH} karakter.` },
+    });
+  }
+  return trimmed;
+}
+
+/**
+ * The one decision path behind `OP-AI-02` and `OP-AI-03`. The ownership predicate and the
+ * forward-only predicate are checked before any write, and the update repeats the `proposed`
+ * predicate so two concurrent decisions cannot both succeed. The audit row and the approval
+ * notification are legs of the same transaction.
+ *
+ * The approval notification replays `notifyFeedbackReady` on the evaluation's own attempt: M10's
+ * `ai_feedback_ready:<attemptId>:<studentId>` dedupe key makes it a no-op for a student who
+ * already has the feedback row, so approval introduces no fourth notification kind (`R-1004`,
+ * `ADR-0009`).
+ */
+async function decideRemedialSet(
+  actor: Actor,
+  input: unknown,
+  deps: FeedbackDeps,
+  decision: 'approved' | 'rejected',
+  reason: string | undefined,
+): Promise<RemedialDecisionResult> {
+  const setId = extractSetId(input);
+  if (setId === null) throw new AppError('NOT_FOUND');
+
+  const raw = await deps.assessment.getRemedialSetForActor(actor, { setId });
+  const target = raw === null ? null : normalizeRemedialSet(raw);
+  if (target === null || !canDecideRemedialSet(actor, target)) {
+    throw new AppError('NOT_FOUND');
+  }
+  if (!canDecide(target.status)) throw new AppError('CONFLICT');
+
+  const audit = deps.audit;
+  if (audit === undefined) throw new AppError('INTERNAL');
+
+  const now = new Date();
+  await db.transaction(async (tx) => {
+    const updated = await tx
+      .update(remedialSets)
+      .set({ status: decision, approved_by: actor.userId, approved_at: now })
+      .where(and(eq(remedialSets.id, setId), eq(remedialSets.status, 'proposed')))
+      .returning({ id: remedialSets.id });
+    if (updated.length === 0) throw new AppError('CONFLICT');
+
+    await audit.record(tx, {
+      actorUserId: actor.userId,
+      action: 'remedial.decide',
+      entity: 'remedial_set',
+      entityId: setId,
+      metadata: reason === undefined ? { decision } : { decision, reason },
+    });
+
+    if (decision === 'approved') {
+      await deps.notifications.notifyFeedbackReady(tx, {
+        studentId: target.studentId,
+        attemptId: target.attemptId,
+      });
+    }
+  });
+
+  return { ok: true, status: decision };
+}
+
+/** `OP-AI-02`: the owning teacher approves a `proposed` set; the student is notified. */
+export async function approveRemedialSet(
+  actor: Actor,
+  input: unknown,
+  deps: FeedbackDeps,
+): Promise<RemedialDecisionResult> {
+  return decideRemedialSet(actor, input, deps, 'approved', undefined);
+}
+
+/** `OP-AI-03`: the owning teacher rejects a `proposed` set; the reason stays in the audit row. */
+export async function rejectRemedialSet(
+  actor: Actor,
+  input: unknown,
+  deps: FeedbackDeps,
+): Promise<RemedialDecisionResult> {
+  const reason = isRecord(input) ? normalizeReason(input.reason) : undefined;
+  return decideRemedialSet(actor, input, deps, 'rejected', reason);
+}
+
+function toQuizSet(target: RemedialSetTarget): RemedialQuizSet {
+  return {
+    setId: target.setId,
+    topicTag: target.topicTag,
+    status: target.status,
+    approvedAt: target.approvedAt,
+    completedAt: target.completedAt,
+  };
+}
+
+/** Rebuilds every option from the two allowed fields only, so a wider row can never leak a key. */
+function toQuizItems(raw: unknown): QuizQuestion[] {
+  if (!Array.isArray(raw)) return [];
+  const items: QuizQuestion[] = [];
+  for (const entry of raw) {
+    if (!isRecord(entry)) continue;
+    const questionId = stringValue(entry.questionId ?? entry.question_id ?? entry.id);
+    const stemMarkdown = stringValue(entry.stemMarkdown ?? entry.stem_markdown);
+    if (questionId === null || stemMarkdown === null) continue;
+    const options: { label: string; textMarkdown: string }[] = [];
+    if (Array.isArray(entry.options)) {
+      for (const option of entry.options) {
+        if (!isRecord(option)) continue;
+        const label = stringValue(option.label);
+        const textMarkdown = stringValue(option.textMarkdown ?? option.text_markdown);
+        if (label !== null && textMarkdown !== null) options.push({ label, textMarkdown });
+      }
+    }
+    items.push({ questionId, stemMarkdown, options });
+  }
+  return items;
+}
+
+/**
+ * `RD-AI-02` backing read. Own student only; a teacher, a foreign student and a never-existing id
+ * are the same `NOT_FOUND`. Items are served only for an `approved` or `completed` set (a
+ * completed set keeps referencing the same items, `I-613`); while `proposed` or `rejected` the
+ * payload carries the status and an empty list. The projection is key-free by construction.
+ */
+export async function getRemedialQuiz(
+  actor: Actor,
+  input: unknown,
+  deps: FeedbackDeps,
+): Promise<RemedialQuiz> {
+  const setId = extractSetId(input);
+  if (setId === null) throw new AppError('NOT_FOUND');
+
+  const raw = await deps.assessment.getRemedialSetForActor(actor, { setId });
+  const target = raw === null ? null : normalizeRemedialSet(raw);
+  if (target === null || !canViewRemedialQuiz(actor, target.studentId)) {
+    throw new AppError('NOT_FOUND');
+  }
+
+  const servable = target.status === 'approved' || target.status === 'completed';
+  const items = servable ? toQuizItems(await deps.assessment.getRemedialQuizItems({ setId })) : [];
+  return { set: toQuizSet(target), items };
+}
+
+/**
+ * `OP-AI-05`: the set's own student completes an approved micro-quiz. Practice completion only:
+ * nothing is scored and no `student_answers` row is written. The update repeats the `approved`
+ * predicate so a concurrent completion cannot overwrite `completed_at`.
+ */
+export async function submitRemedialQuiz(
+  actor: Actor,
+  input: unknown,
+  deps: FeedbackDeps,
+): Promise<SubmitRemedialQuizResult> {
+  const setId = extractSetId(input);
+  if (setId === null) throw new AppError('NOT_FOUND');
+
+  const raw = await deps.assessment.getRemedialSetForActor(actor, { setId });
+  const target = raw === null ? null : normalizeRemedialSet(raw);
+  if (target === null || !canViewRemedialQuiz(actor, target.studentId)) {
+    throw new AppError('NOT_FOUND');
+  }
+  if (!canComplete(target.status)) throw new AppError('CONFLICT');
+
+  const completedAt = new Date();
+  const updated = await db
+    .update(remedialSets)
+    .set({ status: 'completed', completed_at: completedAt })
+    .where(and(eq(remedialSets.id, setId), eq(remedialSets.status, 'approved')))
+    .returning({ id: remedialSets.id });
+  if (updated.length === 0) throw new AppError('CONFLICT');
+
+  return { ok: true, completedAt };
 }

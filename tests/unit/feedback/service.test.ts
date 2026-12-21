@@ -253,6 +253,12 @@ function makeDeps(options: DepsOptions = {}): {
           { questionId: randomUUID(), topicTag: 'hukum-ohm' },
         ];
       },
+      async getRemedialSetForActor() {
+        return null;
+      },
+      async getRemedialQuizItems() {
+        return [];
+      },
     },
     aiCore: {
       async checkQuota() {

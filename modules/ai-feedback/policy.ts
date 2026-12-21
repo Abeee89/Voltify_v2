@@ -132,12 +132,42 @@ export function canViewEvaluation(actor: FeedbackActor, target: EvaluationAccess
   return false;
 }
 
+function isOwningTeacher(actor: FeedbackActor, target: EvaluationAccessTarget): boolean {
+  if (actor.status !== 'active' || actor.role !== 'teacher') return false;
+  const teacherId = owningTeacherId(target);
+  return teacherId !== undefined && teacherId === actor.userId;
+}
+
 /** Regeneration is accepted from the owning teacher only (a student never regenerates). */
 export function canRegenerateEvaluation(
   actor: FeedbackActor,
   target: EvaluationAccessTarget,
 ): boolean {
-  if (actor.status !== 'active' || actor.role !== 'teacher') return false;
-  const teacherId = owningTeacherId(target);
-  return teacherId !== undefined && teacherId === actor.userId;
+  return isOwningTeacher(actor, target);
+}
+
+/** `remedial_status` domain (`DATABASE-CONSTRAINTS.md` §2). */
+export type RemedialStatus = 'proposed' | 'approved' | 'rejected' | 'completed';
+
+/**
+ * Only a `proposed` set may be decided (`OP-AI-02`, `OP-AI-03`); `approved`, `rejected` and
+ * `completed` are terminal decisions, so a second decision is `CONFLICT` and writes nothing.
+ */
+export function canDecide(status: RemedialStatus): boolean {
+  return status === 'proposed';
+}
+
+/** Only an `approved` set is completable; `completed` and `rejected` are terminal. */
+export function canComplete(status: RemedialStatus): boolean {
+  return status === 'approved';
+}
+
+/** A remedial decision is the owning teacher's action, exactly like regeneration. */
+export function canDecideRemedialSet(actor: FeedbackActor, target: EvaluationAccessTarget): boolean {
+  return isOwningTeacher(actor, target);
+}
+
+/** `RD-AI-02` is the set's own student's surface; a teacher or a foreign student is `NOT_FOUND`. */
+export function canViewRemedialQuiz(actor: FeedbackActor, studentId: string): boolean {
+  return actor.status === 'active' && actor.role === 'student' && actor.userId === studentId;
 }

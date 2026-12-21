@@ -17,7 +17,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | M03 | IN PROGRESS — C03-01/C03-02 accepted at G4 2026-12-07; C03-03 implemented 2026-12-19; C03-04 meter/wiring scenes implemented 2026-12-19 | C03-05 catalog/`OP-SIM-01`, then the M03 test and completion reports | C03-05 remains; E-301..E-304 and the frame trace are NOT RUN without a seeded database (KI-2); T03-016 needs Playwright/Android emulation |
 | M04 | IN PROGRESS — C04-01..C04-05 implemented 2026-12-19/20 (5 of 5 chapters; closure evidence and the human gate remain) | M04 test and completion reports, then G5 | `BLK-003` for a production provider; C04-05 unit suite green (42 tests), but I-406/I-408 database rows are BLOCKED without `DATABASE_URL` (KI-2); the hourly-vs-daily quota window needs a human decision (`IMPLEMENTATION-C04-05.md` §8) and the C04-01 stub contract still has 3 failing fixtures |
 | M05 | IN PROGRESS — C05-01..C05-06 implemented 2026-12-20/21 (6 of 6 chapters; closure evidence and the human gate remain) | M05 test and completion reports, then the human gate | `DATABASE_URL` absent, so `0007_careless_mephistopheles` is generated but unapplied and I-501..I-514 are BLOCKED (KI-2); `audit_logs` is absent (F-126), so the `deleteQuestion`, `assessment.publish`, `assessment.close`, `attempt.void` and `retake.grant` audit rows are PARTIAL; M10's `notifyAssessmentPublished` is not built, so `publishAssessment` requires the injected writer; C05-05 projections and U-512/U-513/U-517 are complete locally while I-508/I-512 wait on the disposable branch; C05-06 bank/reuse/distribution and U-514/U-515/U-516 are complete locally while I-513/I-514 wait on the disposable branch; the three M05 specification instances exist |
-| M06 | IN PROGRESS — C06-01 implemented 2026-12-21, C06-02 implemented 2026-12-21 (2 of 3 chapters; C06-03 and closure remain) | C06-03 remedial lifecycle and micro-quiz serving, then the integration suite on a disposable Neon branch | `DATABASE_URL`/`AUTH_SECRET` absent, so `0008_bitter_black_widow` is generated but unapplied and I-601..I-607/I-611/I-612/I-615/I-616 and I-603 are BLOCKED (KI-2); `tests/unit/feedback` green (4 files, 53 tests) with U-603/U-604/U-605 added by C06-02; the S-05 trigger is appended manually to the migration; G7 is not raised and M06 tasks remain `OPEN` per plan decision 2 |
+| M06 | IN PROGRESS — C06-01..C06-03 implemented 2026-12-21 (3 of 3 chapters; the documentation half, closure evidence and the human gate remain) | M06 documentation pass (plan step 9: the two FEATURE-SPEC instances and the listed contract rows, including the two new `AssessmentPort` reads), then the integration suite on a disposable Neon branch and the closure report/G7 | `DATABASE_URL`/`AUTH_SECRET` absent, so `0008_bitter_black_widow` is generated but unapplied and I-601..I-616 (including the new I-608/I-609/I-610/I-613/I-614) are BLOCKED (KI-2); `tests/unit/feedback` green (5 files, 70 tests) with U-607 added by C06-03; `AssessmentPort` gained `getRemedialSetForActor` and `getRemedialQuizItems` (contract delta to document in `MODULE-MAP.md` §3); `audit_logs` absent (F-126), so the `remedial.decide` audit leg is injected through `AuditPort` and a missing port refuses with `INTERNAL`; the S-05 trigger is appended manually to the migration; G7 is not raised and M06 tasks remain `OPEN` per plan decision 2 |
 | M07 | NOT STARTED | prompt 9 plan after G9 | G9; `BLK-002`, `BLK-003` |
 | M08 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M09 | NOT STARTED | prompt 9 plan after G9 | G9 |
@@ -364,6 +364,25 @@ service suite gained two validator-wiring cases. `tests/unit/feedback` 53 tests 
 PASS, `npx tsc --noEmit` has only pre-existing errors outside M06, `npm run db:generate` reports
 no schema change. `I-603` remains BLOCKED without `DATABASE_URL`/`AUTH_SECRET`. Report:
 `docs/10-tasks/milestones/M06/IMPLEMENTATION-C06-02.md`.
+
+**C06-03 (Remedial set lifecycle and micro-quiz serving)** — implemented 2026-12-21:
+`policy.ts` adds the forward-only predicates `canDecide`/`canComplete` plus `canDecideRemedialSet`,
+`canViewRemedialQuiz` and the `RemedialStatus` type; `service.ts` adds `approveRemedialSet`
+(`OP-AI-02`), `rejectRemedialSet` (`OP-AI-03`), `getRemedialQuiz` (`RD-AI-02` backing) and
+`submitRemedialQuiz` (`OP-AI-05`). Approval/rejection share one transaction-scoped path: ownership
+`NOT_FOUND`, non-`proposed` `CONFLICT`, the `approved_by`/`approved_at` decision record, exactly
+one `remedial.decide` audit row, and — on approval only — the student notification through
+`notifyFeedbackReady` on the evaluation's own attempt (M10's dedupe key makes it a no-op, so no
+fourth ADR-0009 event). `AssessmentPort` gained `getRemedialSetForActor` and
+`getRemedialQuizItems` (contract delta: `remedial_sets` has no `class_id` and the item projection
+reads assessment-owned tables, which `MODULE-MAP.md` §4.1 forbids M06 from querying directly).
+The quiz projection is key-free by construction and empty while the set is `proposed`/`rejected`;
+completion sets `completed_at` and scores nothing. `tests/unit/feedback/lifecycle.test.ts` adds 18
+tests (U-607); `tests/unit/feedback` 70 tests PASS, `npx eslint` exit 0, `npx tsc --noEmit` has
+only pre-existing errors outside M06, `npm run db:generate` reports no schema change.
+`tests/integration/feedback/remedial.test.ts` (I-608, I-609, I-610, I-613, I-614) is written and
+BLOCKED without `DATABASE_URL`/`AUTH_SECRET`. Report:
+`docs/10-tasks/milestones/M06/IMPLEMENTATION-C06-03.md`.
 
 ## 4. Next Actions
 
