@@ -6,7 +6,7 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C05-04] - [Deterministic server scoring].
+Implement [C05-05] - [Review before and after closure, answer-key projection].
 
 
 
