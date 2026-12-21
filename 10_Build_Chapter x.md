@@ -6,13 +6,13 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C06-03] - [Remedial set lifecycle and micro-quiz serving].
+Implement [C07-01] - [Tutor service, context assembly and conversation persistence].
 
 
 
 MILESTONE:
 
-[M06]
+[M07]
 
 
 
