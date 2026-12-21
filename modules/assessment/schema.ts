@@ -366,6 +366,17 @@ export function parseCloseAssessment(
 
 // --- OP-ASSESS-07..10: remaining boundary shapes ----------------------------
 
+export const startAttemptSchema = z.object({
+  assessment_id: z.uuid('Asesmen tidak dikenali.'),
+});
+
+export function parseStartAttempt(
+  input: unknown,
+): ValidationResult<z.infer<typeof startAttemptSchema>> {
+  return toResult(startAttemptSchema, input);
+}
+
+
 export const grantRetakeSchema = z.object({
   assessment_id: z.uuid('Asesmen tidak dikenali.'),
   student_id: z.uuid('Siswa tidak dikenali.'),
@@ -490,3 +501,4 @@ export type GrantRetake = z.infer<typeof grantRetakeSchema>;
 export type VoidAttempt = z.infer<typeof voidAttemptSchema>;
 export type SubmitAttempt = z.infer<typeof submitAttemptSchema>;
 export type BankFilter = z.infer<typeof bankFilterSchema>;
+export type StartAttempt = z.infer<typeof startAttemptSchema>;

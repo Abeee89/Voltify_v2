@@ -75,8 +75,8 @@ is DONE only when its milestone's Definition of Done is met).
 | T05-001 | M05 | Assessment schema (assessments, questions, options) | FR-ASSESS-001–003 | IN PROGRESS — C05-01: eight tables, three new enums plus the reused `cognitive_level`, and migration `0007` generated; application to a branch BLOCKED without `DATABASE_URL` |
 | T05-002 | M05 | Item authoring + diagnosis validation | FR-ASSESS-001, 002 | IN PROGRESS — C05-01: validators and four authoring operations implemented; 25 unit tests PASS, I-501/I-502 BLOCKED, audit row waits on F-126 |
 | T05-003 | M05 | Publication to a class + scheduling | FR-ASSESS-004 | IN PROGRESS — C05-02: `publishAssessment` (S-07 per-question failures, `published_at`, injected notification contract, idempotent) and `closeAssessment` implemented; 4 unit tests PASS, I-503 BLOCKED without `DATABASE_URL`, I-515 BLOCKED by F-126 and the M10 notifier is not wired |
-| T05-004 | M05 | Attempt lifecycle (start, timeout, single active) | FR-ASSESS-005 | OPEN |
-| T05-005 | M05 | Submission idempotency + retake approval | FR-ASSESS-009 | OPEN |
+| T05-004 | M05 | Attempt lifecycle (start, timeout, single active) | FR-ASSESS-005 | IN PROGRESS — C05-03: `policy.ts` predicates/state machine, `startAttempt`, `getAttemptState` and `voidAttempt` implemented; 13 policy unit tests PASS; I-504/I-505/I-506/I-510 BLOCKED without `DATABASE_URL`; the `attempt.void` audit row waits on F-126 |
+| T05-005 | M05 | Submission idempotency + retake approval | FR-ASSESS-009 | IN PROGRESS — C05-03: `submitAttempt` (stored-result replay, different-key `CONFLICT`, expiry branch, one result row) and `grantRetake` (enrollment/attempt/pending checks, consumed approval) implemented; I-507/I-509/I-511 BLOCKED without `DATABASE_URL`; the `retake.grant` audit row waits on F-126; C05-04 still owns public `scoreAttempt` and U-501..U-505 |
 | T05-006 | M05 | Server-side deterministic scoring | FR-ASSESS-006 | OPEN |
 | T05-007 | M05 | Review pre/post close + key projection | FR-ASSESS-007, NFR-SEC-002 | OPEN |
 | T05-008 | M05 | Question bank filters + reuse | FR-ASSESS-008 | OPEN |

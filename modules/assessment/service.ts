@@ -1,49 +1,74 @@
 import 'server-only';
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, lte, sql } from 'drizzle-orm';
 import { db, type Db } from '@/platform/db/client';
 import {
   assessmentAttempts,
+  assessmentResults,
   assessments,
+  classEnrollments,
   classes,
   questionIndicators,
   questionOptions,
   questions,
+  retakeApprovals,
+  studentAnswers,
 } from '@/platform/db/schema';
 import { AppError, isAppError } from '@/platform/errors/app-error';
-import { requireRole } from '@/modules/identity';
+import { requireRole, type Actor } from '@/modules/identity';
 import {
+  ALGORITHM_VERSION,
   assessmentFields,
   parseCloseAssessment,
   parseDeleteQuestion,
+  parseGrantRetake,
   parsePublishAssessment,
   parseSaveMeta,
   parseSaveOptions,
   parseSaveQuestion,
+  parseStartAttempt,
+  parseSubmitAttempt,
+  parseVoidAttempt,
   publicationProblems,
 } from './schema';
+import {
+  canTransition,
+  computeExpiresAt,
+  isWithinWindow,
+  type AttemptStatus,
+} from './policy';
+
 
 /*
- * Assessment authoring and publication operations (`FR-ASSESS-001`..`FR-ASSESS-004`,
- * `API-SPEC.md` §7, OP-ASSESS-01..06).
+ * Assessment authoring, publication and attempt operations (`FR-ASSESS-001`..`FR-ASSESS-006`,
+ * `FR-ASSESS-009`, `API-SPEC.md` §7, OP-ASSESS-01..10).
  *
  * The rules this file implements:
- * - the guard runs first (`requireRole(headers, 'teacher')`);
+ * - the guard runs first (`requireRole(headers, 'teacher' | 'student')`);
  * - ownership is `assessments.class_id = classes.id AND classes.teacher_id = $actor AND
- *   classes.archived_at IS NULL` (`AUTH-RBAC.md` §5, `DATABASE-CONSTRAINTS.md` §7);
+ *   classes.archived_at IS NULL` for authoring and teacher attempt operations, and a live
+ *   `class_enrollments` row for a student start (`AUTH-RBAC.md` §5,
+ *   `DATABASE_CONSTRAINTS.md` §7);
  * - a non-draft assessment refuses item writes with `CONFLICT`; `saveOptions` replaces all four
  *   options in one transaction, and `deleteQuestion` renumbers nothing (`order_index` carries the
  *   order);
  * - the assessment type is immutable once any attempt exists (`FR-ASSESS-003`);
  * - constraints are translated by name: duplicate order/label/correct option and retained answers
- *   never leak a driver error.
+ *   never leak a driver error;
+ * - attempt timing is pure (`policy.ts`) and server-clocked (`R-501`); a retake exists only after
+ *   an approval and consumes it in the starting transaction (S-10); submission reads stored rows
+ *   under `FOR UPDATE` and writes its result once (`assessment_results_attempt_key`).
  *
  * `audit_logs` does not exist in this repository (F-126), so `deleteQuestion`,
- * `publishAssessment` and `closeAssessment` record the gap instead of fabricating an audit row;
- * the same precedent as `modules/learning/service.ts`.
+ * `publishAssessment`, `closeAssessment`, `voidAttempt` and `grantRetake` record the gap instead
+ * of fabricating an audit row; the same precedent as `modules/learning/service.ts`.
  *
  * The notification writer is M10's `notifyAssessmentPublished(tx, { assessmentId, classId })`.
  * M10 owns the `notifications` table and has not been built yet, so `publishAssessment` takes an
  * injected dependency. The default throws rather than silently publishing without notifications.
+ *
+ * C05-04 owns the public `scoreAttempt` and its exhaustive tests. `submitAttempt` calls the
+ * minimal integer-hundredths core behind `SubmitAttemptDeps`; C05-04 can extract it into
+ * `scoring.ts` without changing any branch of the submission transaction.
  */
 
 const DRAFT_ONLY_MESSAGE = 'Asesmen yang bukan draf tidak dapat diubah.';
@@ -561,5 +586,804 @@ export async function closeAssessment(headers: Headers, input: unknown): Promise
       .set({ status: 'closed', updated_at: new Date() })
       .where(eq(assessments.id, owned.id));
     return { ok: true } as const;
+  });
+}
+
+// --- OP-ASSESS-07..10: attempt lifecycle -------------------------------------
+
+export interface AttemptOptionView {
+  readonly id: string;
+  readonly label: string;
+  readonly text_markdown: string;
+}
+
+export interface AttemptItemView {
+  readonly id: string;
+  readonly order_index: number;
+  readonly stem_markdown: string;
+  readonly points: string;
+  readonly options: readonly AttemptOptionView[];
+}
+
+export interface SavedAnswerView {
+  readonly question_id: string;
+  readonly selected_option_id: string | null;
+}
+
+export interface StartAttemptResult {
+  readonly attempt_id: string;
+  readonly assessment_id: string;
+  readonly expires_at: Date;
+  readonly items: readonly AttemptItemView[];
+  readonly saved_answers: readonly SavedAnswerView[];
+  readonly outcome: 'started' | 'existing';
+}
+
+export interface AttemptStateResult {
+  readonly attempt_id: string;
+  readonly assessment_id: string;
+  readonly status: AttemptStatus;
+  readonly expires_at: Date;
+}
+
+/**
+ * The stored result row. Numeric columns stay strings, exactly as PostgreSQL returns `numeric`;
+ * C05-04 owns how those strings are produced and how a caller displays them.
+ */
+export interface AttemptResultView {
+  readonly score: string;
+  readonly max_score: string;
+  readonly percentage: string;
+  readonly correct_count: number;
+  readonly total_count: number;
+  readonly algorithm_version: string;
+  readonly computed_at: Date;
+}
+
+export interface SubmitAttemptResult {
+  readonly result: AttemptResultView;
+}
+
+export interface GrantRetakeResult {
+  readonly approval_id: string;
+}
+
+/**
+ * C05-04 owns the public `scoreAttempt` and its full test set. C05-03 needs the minimum arithmetic
+ * for one submitted attempt, so the default implementation below lives behind this seam; C05-04
+ * can extract it into `scoring.ts` without changing the submission branches.
+ */
+export type ScoreAttempt = (
+  tx: AssessmentTransaction,
+  input: { readonly attemptId: string },
+) => Promise<AttemptResultView>;
+
+export interface SubmitAttemptDeps {
+  readonly scoreAttempt: ScoreAttempt;
+}
+
+const defaultScorer: ScoreAttempt = (tx, input) => scoreStoredAttempt(tx, input.attemptId);
+
+export const defaultSubmitDeps: SubmitAttemptDeps = {
+  scoreAttempt: defaultScorer,
+};
+
+const IDEMPOTENCY_CONFLICT_MESSAGE =
+  'Percobaan ini sudah dikumpulkan dengan kunci idempotensi yang berbeda.';
+const VOIDED_ATTEMPT_MESSAGE = 'Percobaan yang dibatalkan tidak dapat dikumpulkan.';
+const RETAKE_NOT_ALLOWED_MESSAGE =
+  'Siswa sudah menyelesaikan percobaan ini dan belum memiliki izin mengulang.';
+const RETAKE_PENDING_MESSAGE = 'Izin mengulang untuk siswa ini masih menunggu dipakai.';
+
+/** A different idempotency key on an already stored submission carries the stored result. */
+export class SubmitAttemptConflictError extends AppError {
+  readonly result: AttemptResultView;
+
+  constructor(result: AttemptResultView) {
+    super('CONFLICT', { fields: { idempotency_key: IDEMPOTENCY_CONFLICT_MESSAGE } });
+    this.name = 'SubmitAttemptConflictError';
+    this.result = result;
+  }
+}
+
+async function loadAttemptPayload(
+  tx: AssessmentTransaction,
+  attempt: { readonly id: string; readonly assessment_id: string },
+): Promise<{
+  readonly items: readonly AttemptItemView[];
+  readonly saved_answers: readonly SavedAnswerView[];
+}> {
+  const rows = await tx
+    .select({
+      question_id: questions.id,
+      order_index: questions.order_index,
+      stem_markdown: questions.stem_markdown,
+      points: questions.points,
+      option_id: questionOptions.id,
+      label: questionOptions.label,
+      text_markdown: questionOptions.text_markdown,
+    })
+    .from(questions)
+    .innerJoin(questionOptions, eq(questionOptions.question_id, questions.id))
+    .where(eq(questions.assessment_id, attempt.assessment_id))
+    .orderBy(asc(questions.order_index), asc(questionOptions.label));
+
+  const byId = new Map<
+    string,
+    {
+      id: string;
+      order_index: number;
+      stem_markdown: string;
+      points: string;
+      options: AttemptOptionView[];
+    }
+  >();
+  for (const row of rows) {
+    let item = byId.get(row.question_id);
+    if (item === undefined) {
+      item = {
+        id: row.question_id,
+        order_index: row.order_index,
+        stem_markdown: row.stem_markdown,
+        points: row.points,
+        options: [],
+      };
+      byId.set(row.question_id, item);
+    }
+    item.options.push({
+      id: row.option_id,
+      label: row.label,
+      text_markdown: row.text_markdown,
+    });
+  }
+
+  const saved = await tx
+    .select({
+      question_id: studentAnswers.question_id,
+      selected_option_id: studentAnswers.selected_option_id,
+    })
+    .from(studentAnswers)
+    .innerJoin(questions, eq(questions.id, studentAnswers.question_id))
+    .where(eq(studentAnswers.attempt_id, attempt.id))
+    .orderBy(asc(questions.order_index));
+
+  return { items: [...byId.values()], saved_answers: saved };
+}
+
+async function loadStoredResult(
+  tx: AssessmentTransaction,
+  attemptId: string,
+): Promise<AttemptResultView | null> {
+  const [row] = await tx
+    .select({
+      score: assessmentResults.score,
+      max_score: assessmentResults.max_score,
+      percentage: assessmentResults.percentage,
+      correct_count: assessmentResults.correct_count,
+      total_count: assessmentResults.total_count,
+      algorithm_version: assessmentResults.algorithm_version,
+      computed_at: assessmentResults.computed_at,
+    })
+    .from(assessmentResults)
+    .where(eq(assessmentResults.attempt_id, attemptId))
+    .limit(1);
+  return row ?? null;
+}
+
+interface QuestionContext {
+  readonly questionIds: readonly string[];
+  readonly optionIdsByQuestion: ReadonlyMap<string, ReadonlySet<string>>;
+  readonly correctByQuestion: ReadonlyMap<string, string>;
+}
+
+async function loadQuestionContext(
+  tx: AssessmentTransaction,
+  assessmentId: string,
+): Promise<QuestionContext> {
+  const rows = await tx
+    .select({
+      question_id: questions.id,
+      option_id: questionOptions.id,
+      is_correct: questionOptions.is_correct,
+    })
+    .from(questions)
+    .leftJoin(questionOptions, eq(questionOptions.question_id, questions.id))
+    .where(eq(questions.assessment_id, assessmentId))
+    .orderBy(asc(questions.order_index), asc(questionOptions.label));
+
+  const questionIds: string[] = [];
+  const optionIdsByQuestion = new Map<string, Set<string>>();
+  const correctByQuestion = new Map<string, string>();
+  for (const row of rows) {
+    let optionIds = optionIdsByQuestion.get(row.question_id);
+    if (optionIds === undefined) {
+      questionIds.push(row.question_id);
+      optionIds = new Set<string>();
+      optionIdsByQuestion.set(row.question_id, optionIds);
+    }
+    if (row.option_id !== null) {
+      optionIds.add(row.option_id);
+      if (row.is_correct === true) correctByQuestion.set(row.question_id, row.option_id);
+    }
+  }
+  return { questionIds, optionIdsByQuestion, correctByQuestion };
+}
+
+async function writeAnswerRows(
+  tx: AssessmentTransaction,
+  attemptId: string,
+  now: Date,
+  answers: readonly {
+    readonly question_id: string;
+    readonly selected_option_id?: string | null;
+  }[],
+  context: QuestionContext,
+): Promise<void> {
+  const selectedByQuestion = new Map(
+    answers.map((answer) => [answer.question_id, answer.selected_option_id ?? null] as const),
+  );
+  const rows = context.questionIds.map((questionId) => {
+    const selected = selectedByQuestion.get(questionId) ?? null;
+    return {
+      attempt_id: attemptId,
+      question_id: questionId,
+      selected_option_id: selected,
+      is_correct:
+        selected === null ? null : context.correctByQuestion.get(questionId) === selected,
+      answered_at: selected === null ? null : now,
+    };
+  });
+  if (rows.length > 0) await tx.insert(studentAnswers).values(rows);
+}
+
+async function countAnswers(tx: AssessmentTransaction, attemptId: string): Promise<number> {
+  const [row] = await tx
+    .select({ count: sql<number>`count(*)::int` })
+    .from(studentAnswers)
+    .where(eq(studentAnswers.attempt_id, attemptId));
+  return row?.count ?? 0;
+}
+
+async function persistResult(
+  tx: AssessmentTransaction,
+  attemptId: string,
+  scored: AttemptResultView,
+): Promise<void> {
+  await tx.insert(assessmentResults).values({
+    attempt_id: attemptId,
+    score: scored.score,
+    max_score: scored.max_score,
+    percentage: scored.percentage,
+    correct_count: scored.correct_count,
+    total_count: scored.total_count,
+    algorithm_version: scored.algorithm_version,
+    computed_at: scored.computed_at,
+  });
+}
+
+/** Integer hundredths of a point; `questions.points` is `numeric(5,2)`. */
+function pointsToHundredths(value: string): number {
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(value);
+  if (match === null) throw new AppError('INTERNAL');
+  return Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
+}
+
+/**
+ * The minimum scoring C05-03 needs: stored rows only, integer hundredths, one result object.
+ * C05-04 owns the public function and the exhaustive U-501..U-505 suite; this implementation is
+ * intentionally the arithmetic core those tests will pin.
+ */
+async function scoreStoredAttempt(
+  tx: AssessmentTransaction,
+  attemptId: string,
+): Promise<AttemptResultView> {
+  const [attempt] = await tx
+    .select({ assessment_id: assessmentAttempts.assessment_id })
+    .from(assessmentAttempts)
+    .where(eq(assessmentAttempts.id, attemptId))
+    .limit(1);
+  if (attempt === undefined) throw new AppError('INTERNAL');
+
+  const items = await tx
+    .select({
+      question_id: questions.id,
+      points: questions.points,
+      correct_option_id: questionOptions.id,
+    })
+    .from(questions)
+    .leftJoin(
+      questionOptions,
+      and(
+        eq(questionOptions.question_id, questions.id),
+        eq(questionOptions.is_correct, true),
+      ),
+    )
+    .where(eq(questions.assessment_id, attempt.assessment_id));
+
+  const answers = await tx
+    .select({
+      question_id: studentAnswers.question_id,
+      selected_option_id: studentAnswers.selected_option_id,
+    })
+    .from(studentAnswers)
+    .where(eq(studentAnswers.attempt_id, attemptId));
+  const selectedByQuestion = new Map(
+    answers.map((answer) => [answer.question_id, answer.selected_option_id] as const),
+  );
+
+  let maxScore = 0;
+  let score = 0;
+  let correctCount = 0;
+  for (const item of items) {
+    const points = pointsToHundredths(item.points);
+    maxScore += points;
+    const selected = selectedByQuestion.get(item.question_id);
+    if (selected !== undefined && selected !== null && selected === item.correct_option_id) {
+      score += points;
+      correctCount += 1;
+    }
+  }
+  if (maxScore <= 0) throw new AppError('INTERNAL');
+
+  const percentage = Math.round((score * 10000) / maxScore) / 100;
+  return {
+    score: (score / 100).toFixed(2),
+    max_score: (maxScore / 100).toFixed(2),
+    percentage: percentage.toFixed(2),
+    correct_count: correctCount,
+    total_count: items.length,
+    algorithm_version: ALGORITHM_VERSION,
+    computed_at: new Date(),
+  };
+}
+
+/**
+ * OP-ASSESS-08: start or resume the caller's attempt. The assessment is resolved through the
+ * caller's live enrollment, so a foreign class is `NOT_FOUND` rather than `FORBIDDEN`
+ * (`AUTH-RBAC.md` §5). Expired attempts of this assessment are swept before the open-attempt
+ * check; the server clock is the only time source (`R-501`). A retake is inserted only when a
+ * pending approval exists, and that approval is consumed in the same transaction (S-10).
+ */
+export async function startAttempt(
+  headers: Headers,
+  input: unknown,
+): Promise<StartAttemptResult> {
+  const actor = await requireRole(headers, 'student');
+  const parsed = parseStartAttempt(input);
+  if (!parsed.ok) throw validationError(parsed.errors);
+  const { assessment_id } = parsed.value;
+
+  return db.transaction(async (tx) => {
+    const now = new Date();
+    const [assessment] = await tx
+      .select({
+        id: assessments.id,
+        class_id: assessments.class_id,
+        opens_at: assessments.opens_at,
+        closes_at: assessments.closes_at,
+        time_limit_seconds: assessments.time_limit_seconds,
+      })
+      .from(assessments)
+      .innerJoin(classes, eq(assessments.class_id, classes.id))
+      .innerJoin(
+        classEnrollments,
+        and(
+          eq(classEnrollments.class_id, assessments.class_id),
+          eq(classEnrollments.student_id, actor.userId),
+          isNull(classEnrollments.removed_at),
+        ),
+      )
+      .where(
+        and(
+          eq(assessments.id, assessment_id),
+          eq(assessments.status, 'published'),
+          isNull(classes.archived_at),
+        ),
+      )
+      .limit(1);
+    if (assessment === undefined) throw new AppError('NOT_FOUND');
+    if (!isWithinWindow(assessment, now)) throw new AppError('ASSESSMENT_CLOSED');
+
+    await tx
+      .update(assessmentAttempts)
+      .set({ status: 'expired' })
+      .where(
+        and(
+          eq(assessmentAttempts.assessment_id, assessment.id),
+          eq(assessmentAttempts.student_id, actor.userId),
+          eq(assessmentAttempts.status, 'in_progress'),
+          lte(assessmentAttempts.expires_at, now),
+        ),
+      );
+
+    const [open] = await tx
+      .select({
+        id: assessmentAttempts.id,
+        assessment_id: assessmentAttempts.assessment_id,
+        expires_at: assessmentAttempts.expires_at,
+      })
+      .from(assessmentAttempts)
+      .where(
+        and(
+          eq(assessmentAttempts.assessment_id, assessment.id),
+          eq(assessmentAttempts.student_id, actor.userId),
+          eq(assessmentAttempts.status, 'in_progress'),
+        ),
+      )
+      .for('update')
+      .limit(1);
+    if (open !== undefined) {
+      const payload = await loadAttemptPayload(tx, open);
+      return {
+        attempt_id: open.id,
+        assessment_id: open.assessment_id,
+        expires_at: open.expires_at,
+        ...payload,
+        outcome: 'existing' as const,
+      };
+    }
+
+    const [last] = await tx
+      .select({ attempt_number: assessmentAttempts.attempt_number })
+      .from(assessmentAttempts)
+      .where(
+        and(
+          eq(assessmentAttempts.assessment_id, assessment.id),
+          eq(assessmentAttempts.student_id, actor.userId),
+        ),
+      )
+      .orderBy(desc(assessmentAttempts.attempt_number))
+      .limit(1);
+
+    const [approval] = await tx
+      .select({ id: retakeApprovals.id })
+      .from(retakeApprovals)
+      .where(
+        and(
+          eq(retakeApprovals.assessment_id, assessment.id),
+          eq(retakeApprovals.student_id, actor.userId),
+          isNull(retakeApprovals.used_by_attempt_id),
+        ),
+      )
+      .for('update')
+      .limit(1);
+    if (last !== undefined && approval === undefined) {
+      throw new AppError('CONFLICT', {
+        fields: { assessment_id: RETAKE_NOT_ALLOWED_MESSAGE },
+      });
+    }
+
+    const [created] = await tx
+      .insert(assessmentAttempts)
+      .values({
+        assessment_id: assessment.id,
+        class_id: assessment.class_id,
+        student_id: actor.userId,
+        attempt_number: (last?.attempt_number ?? 0) + 1,
+        status: 'in_progress',
+        started_at: now,
+        expires_at: computeExpiresAt(now, assessment, now),
+      })
+      .onConflictDoNothing()
+      .returning({
+        id: assessmentAttempts.id,
+        assessment_id: assessmentAttempts.assessment_id,
+        expires_at: assessmentAttempts.expires_at,
+      });
+    if (created === undefined) {
+      const [raced] = await tx
+        .select({
+          id: assessmentAttempts.id,
+          assessment_id: assessmentAttempts.assessment_id,
+          expires_at: assessmentAttempts.expires_at,
+        })
+        .from(assessmentAttempts)
+        .where(
+          and(
+            eq(assessmentAttempts.assessment_id, assessment.id),
+            eq(assessmentAttempts.student_id, actor.userId),
+            eq(assessmentAttempts.status, 'in_progress'),
+          ),
+        )
+        .for('update')
+        .limit(1);
+      if (raced === undefined) throw new AppError('CONFLICT');
+      const payload = await loadAttemptPayload(tx, raced);
+      return {
+        attempt_id: raced.id,
+        assessment_id: raced.assessment_id,
+        expires_at: raced.expires_at,
+        ...payload,
+        outcome: 'existing' as const,
+      };
+    }
+
+    if (approval !== undefined) {
+      await tx
+        .update(retakeApprovals)
+        .set({ used_by_attempt_id: created.id })
+        .where(eq(retakeApprovals.id, approval.id));
+    }
+
+    const payload = await loadAttemptPayload(tx, created);
+    return {
+      attempt_id: created.id,
+      assessment_id: created.assessment_id,
+      expires_at: created.expires_at,
+      ...payload,
+      outcome: 'started' as const,
+    };
+  });
+}
+
+/**
+ * The single state source M07's tutor guardrail consumes. It is actor-based because the caller
+ * already holds a guarded actor; the latest attempt is the one the attempt page shows. An attempt
+ * whose expiry passed but whose sweep has not run yet is reported as `expired`, never open.
+ */
+export async function getAttemptState(
+  actor: Actor,
+  input: { readonly assessmentId: string },
+): Promise<AttemptStateResult | null> {
+  if (actor.role !== 'student') throw new AppError('FORBIDDEN');
+  const parsed = parseStartAttempt({ assessment_id: input.assessmentId });
+  if (!parsed.ok) throw new AppError('NOT_FOUND');
+
+  const [latest] = await db
+    .select({
+      attempt_id: assessmentAttempts.id,
+      assessment_id: assessmentAttempts.assessment_id,
+      status: assessmentAttempts.status,
+      expires_at: assessmentAttempts.expires_at,
+    })
+    .from(assessmentAttempts)
+    .where(
+      and(
+        eq(assessmentAttempts.assessment_id, parsed.value.assessment_id),
+        eq(assessmentAttempts.student_id, actor.userId),
+      ),
+    )
+    .orderBy(desc(assessmentAttempts.started_at), desc(assessmentAttempts.attempt_number))
+    .limit(1);
+  if (latest === undefined) return null;
+
+  const now = new Date();
+  const status: AttemptStatus =
+    latest.status === 'in_progress' && latest.expires_at.getTime() <= now.getTime()
+      ? 'expired'
+      : latest.status;
+  return { ...latest, status };
+}
+
+/**
+ * OP-ASSESS-09: submit one attempt. The attempt row is locked for the whole transaction
+ * (`DATA-FLOW.md` §5). A stored result is returned for the same idempotency key and refused with a
+ * carried result for a different one. Expiry is decided by the server clock only; an attempt that
+ * expired before any answer row was saved becomes `expired` and answers `ASSESSMENT_CLOSED`.
+ *
+ * The transaction writes answer rows, sets the key, calls the injected C05-04 scorer over those
+ * stored rows, inserts the one result row (`assessment_results_attempt_key`), and only then moves
+ * the attempt to `submitted`.
+ */
+export async function submitAttempt(
+  headers: Headers,
+  input: unknown,
+  deps: SubmitAttemptDeps = defaultSubmitDeps,
+): Promise<SubmitAttemptResult> {
+  const actor = await requireRole(headers, 'student');
+  const parsed = parseSubmitAttempt(input);
+  if (!parsed.ok) throw validationError(parsed.errors);
+  const { attempt_id, idempotency_key } = parsed.value;
+
+  const outcome = await db.transaction(async (tx) => {
+    const now = new Date();
+    const [attempt] = await tx
+      .select({
+        id: assessmentAttempts.id,
+        assessment_id: assessmentAttempts.assessment_id,
+        status: assessmentAttempts.status,
+        expires_at: assessmentAttempts.expires_at,
+        submit_idempotency_key: assessmentAttempts.submit_idempotency_key,
+      })
+      .from(assessmentAttempts)
+      .where(
+        and(
+          eq(assessmentAttempts.id, attempt_id),
+          eq(assessmentAttempts.student_id, actor.userId),
+        ),
+      )
+      .for('update')
+      .limit(1);
+    if (attempt === undefined) throw new AppError('NOT_FOUND');
+
+    if (attempt.status === 'voided') {
+      throw new AppError('CONFLICT', { fields: { attempt_id: VOIDED_ATTEMPT_MESSAGE } });
+    }
+
+    const stored = await loadStoredResult(tx, attempt.id);
+    if (stored !== null) {
+      if (attempt.submit_idempotency_key === idempotency_key) {
+        return { result: stored } as const;
+      }
+      throw new SubmitAttemptConflictError(stored);
+    }
+    if (attempt.status === 'submitted') throw new AppError('INTERNAL');
+
+    const expired = attempt.expires_at.getTime() <= now.getTime();
+    if (attempt.status === 'expired' || expired) {
+      if ((await countAnswers(tx, attempt.id)) === 0) {
+        if (attempt.status === 'in_progress') {
+          await tx
+            .update(assessmentAttempts)
+            .set({ status: 'expired' })
+            .where(eq(assessmentAttempts.id, attempt.id));
+        }
+        return { closed: true } as const;
+      }
+
+      const scored = await deps.scoreAttempt(tx, { attemptId: attempt.id });
+      await persistResult(tx, attempt.id, scored);
+      await tx
+        .update(assessmentAttempts)
+        .set({ status: 'expired', submit_idempotency_key: idempotency_key })
+        .where(eq(assessmentAttempts.id, attempt.id));
+      return { result: scored } as const;
+    }
+
+    const context = await loadQuestionContext(tx, attempt.assessment_id);
+    const contextual = parseSubmitAttempt(input, {
+      optionIdsByQuestion: context.optionIdsByQuestion,
+    });
+    if (!contextual.ok) throw validationError(contextual.errors);
+
+    await writeAnswerRows(tx, attempt.id, now, contextual.value.answers, context);
+    const scored = await deps.scoreAttempt(tx, { attemptId: attempt.id });
+    await persistResult(tx, attempt.id, scored);
+    await tx
+      .update(assessmentAttempts)
+      .set({
+        status: 'submitted',
+        submitted_at: now,
+        submit_idempotency_key: idempotency_key,
+      })
+      .where(eq(assessmentAttempts.id, attempt.id));
+    return { result: scored } as const;
+  });
+
+  if ('closed' in outcome) throw new AppError('ASSESSMENT_CLOSED');
+  return { result: outcome.result };
+}
+
+const VOID_NOT_ALLOWED_MESSAGE = 'Percobaan dengan status ini tidak dapat dibatalkan.';
+
+/**
+ * OP-ASSESS-10: void an attempt of the caller's class. The result row is retained and only the
+ * status becomes `voided`, so review and statistics can exclude it without losing evidence. The
+ * audit row `assessment.void` waits on `audit_logs` (F-126), the same gap C05-02 records.
+ */
+export async function voidAttempt(headers: Headers, input: unknown): Promise<OkResult> {
+  const actor = await requireRole(headers, 'teacher');
+  const parsed = parseVoidAttempt(input);
+  if (!parsed.ok) throw validationError(parsed.errors);
+  const { attempt_id } = parsed.value;
+
+  return db.transaction(async (tx) => {
+    const [owned] = await tx
+      .select({ id: assessmentAttempts.id, status: assessmentAttempts.status })
+      .from(assessmentAttempts)
+      .innerJoin(classes, eq(classes.id, assessmentAttempts.class_id))
+      .where(
+        and(
+          eq(assessmentAttempts.id, attempt_id),
+          eq(classes.teacher_id, actor.userId),
+          isNull(classes.archived_at),
+        ),
+      )
+      .for('update')
+      .limit(1);
+    if (owned === undefined) throw new AppError('NOT_FOUND');
+    if (owned.status === 'voided') return { ok: true } as const;
+    if (!canTransition(owned.status, 'voided')) {
+      throw new AppError('CONFLICT', { fields: { attempt_id: VOID_NOT_ALLOWED_MESSAGE } });
+    }
+
+    await tx
+      .update(assessmentAttempts)
+      .set({ status: 'voided' })
+      .where(eq(assessmentAttempts.id, owned.id));
+    return { ok: true } as const;
+  });
+}
+
+/**
+ * OP-ASSESS-07: grant one retake approval. The student must be live-enrolled in the assessment's
+ * class and must already have an attempt; a pending approval is refused by
+ * `retake_approvals_pending_key`. `startAttempt` consumes the row and computes the next attempt
+ * number, so a grant by itself never opens an attempt (S-10). The audit row `retake.grant` waits on
+ * F-126.
+ */
+export async function grantRetake(
+  headers: Headers,
+  input: unknown,
+): Promise<GrantRetakeResult> {
+  const actor = await requireRole(headers, 'teacher');
+  const parsed = parseGrantRetake(input);
+  if (!parsed.ok) throw validationError(parsed.errors);
+  const { assessment_id, student_id } = parsed.value;
+
+  return db.transaction(async (tx) => {
+    const [owned] = await tx
+      .select({ id: assessments.id, class_id: assessments.class_id })
+      .from(assessments)
+      .innerJoin(classes, eq(classes.id, assessments.class_id))
+      .where(
+        and(
+          eq(assessments.id, assessment_id),
+          eq(classes.teacher_id, actor.userId),
+          isNull(classes.archived_at),
+        ),
+      )
+      .for('update')
+      .limit(1);
+    if (owned === undefined) throw new AppError('NOT_FOUND');
+
+    const [enrollment] = await tx
+      .select({ id: classEnrollments.id })
+      .from(classEnrollments)
+      .where(
+        and(
+          eq(classEnrollments.class_id, owned.class_id),
+          eq(classEnrollments.student_id, student_id),
+          isNull(classEnrollments.removed_at),
+        ),
+      )
+      .limit(1);
+    if (enrollment === undefined) throw new AppError('NOT_FOUND');
+
+    const [attempt] = await tx
+      .select({ id: assessmentAttempts.id })
+      .from(assessmentAttempts)
+      .where(
+        and(
+          eq(assessmentAttempts.assessment_id, owned.id),
+          eq(assessmentAttempts.student_id, student_id),
+        ),
+      )
+      .limit(1);
+    if (attempt === undefined) throw new AppError('NOT_FOUND');
+
+    const [pending] = await tx
+      .select({ id: retakeApprovals.id })
+      .from(retakeApprovals)
+      .where(
+        and(
+          eq(retakeApprovals.assessment_id, owned.id),
+          eq(retakeApprovals.student_id, student_id),
+          isNull(retakeApprovals.used_by_attempt_id),
+        ),
+      )
+      .for('update')
+      .limit(1);
+    if (pending !== undefined) {
+      throw new AppError('CONFLICT', { fields: { student_id: RETAKE_PENDING_MESSAGE } });
+    }
+
+    try {
+      const [created] = await tx
+        .insert(retakeApprovals)
+        .values({
+          assessment_id: owned.id,
+          student_id,
+          granted_by: actor.userId,
+        })
+        .returning({ id: retakeApprovals.id });
+      if (created === undefined) throw new AppError('INTERNAL');
+      return { approval_id: created.id };
+    } catch (error) {
+      if (isUniqueViolation(error, 'retake_approvals_pending_key')) {
+        throw new AppError('CONFLICT', { fields: { student_id: RETAKE_PENDING_MESSAGE } });
+      }
+      throw error;
+    }
   });
 }
