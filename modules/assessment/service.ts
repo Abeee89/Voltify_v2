@@ -1,6 +1,6 @@
 import 'server-only';
 import { and, asc, desc, eq, isNull, lte, sql } from 'drizzle-orm';
-import { db, type Db } from '@/platform/db/client';
+import { db } from '@/platform/db/client';
 import {
   assessmentAttempts,
   assessmentResults,
@@ -16,7 +16,6 @@ import {
 import { AppError, isAppError } from '@/platform/errors/app-error';
 import { requireRole, type Actor } from '@/modules/identity';
 import {
-  ALGORITHM_VERSION,
   assessmentFields,
   parseCloseAssessment,
   parseDeleteQuestion,
@@ -36,6 +35,13 @@ import {
   isWithinWindow,
   type AttemptStatus,
 } from './policy';
+import {
+  scoreStoredAttempt,
+  writeAttemptResult,
+  type AssessmentTransaction,
+  type AttemptResultView,
+  type AttemptScore,
+} from './scoring';
 
 
 /*
@@ -66,9 +72,8 @@ import {
  * M10 owns the `notifications` table and has not been built yet, so `publishAssessment` takes an
  * injected dependency. The default throws rather than silently publishing without notifications.
  *
- * C05-04 owns the public `scoreAttempt` and its exhaustive tests. `submitAttempt` calls the
- * minimal integer-hundredths core behind `SubmitAttemptDeps`; C05-04 can extract it into
- * `scoring.ts` without changing any branch of the submission transaction.
+ * `submitAttempt` calls the deterministic scorer from `scoring.ts` over its stored answer rows
+ * and writes the single result row through `writeAttemptResult`.
  */
 
 const DRAFT_ONLY_MESSAGE = 'Asesmen yang bukan draf tidak dapat diubah.';
@@ -121,7 +126,7 @@ export interface QuestionIdResult {
   readonly question_id: string;
 }
 
-export type AssessmentTransaction = Parameters<Parameters<Db['transaction']>[0]>[0];
+export type { AssessmentTransaction, AttemptResultView, AttemptScore } from './scoring';
 
 export interface AssessmentPublishedNotification {
   readonly assessmentId: string;
@@ -626,19 +631,6 @@ export interface AttemptStateResult {
   readonly expires_at: Date;
 }
 
-/**
- * The stored result row. Numeric columns stay strings, exactly as PostgreSQL returns `numeric`;
- * C05-04 owns how those strings are produced and how a caller displays them.
- */
-export interface AttemptResultView {
-  readonly score: string;
-  readonly max_score: string;
-  readonly percentage: string;
-  readonly correct_count: number;
-  readonly total_count: number;
-  readonly algorithm_version: string;
-  readonly computed_at: Date;
-}
 
 export interface SubmitAttemptResult {
   readonly result: AttemptResultView;
@@ -649,14 +641,13 @@ export interface GrantRetakeResult {
 }
 
 /**
- * C05-04 owns the public `scoreAttempt` and its full test set. C05-03 needs the minimum arithmetic
- * for one submitted attempt, so the default implementation below lives behind this seam; C05-04
- * can extract it into `scoring.ts` without changing the submission branches.
+ * The submission transaction injects the stored-row scorer. The default reads the stored rows and
+ * returns the pure `AttemptScore`; `writeAttemptResult` then writes the one result row.
  */
 export type ScoreAttempt = (
   tx: AssessmentTransaction,
   input: { readonly attemptId: string },
-) => Promise<AttemptResultView>;
+) => Promise<AttemptScore>;
 
 export interface SubmitAttemptDeps {
   readonly scoreAttempt: ScoreAttempt;
@@ -844,98 +835,6 @@ async function countAnswers(tx: AssessmentTransaction, attemptId: string): Promi
   return row?.count ?? 0;
 }
 
-async function persistResult(
-  tx: AssessmentTransaction,
-  attemptId: string,
-  scored: AttemptResultView,
-): Promise<void> {
-  await tx.insert(assessmentResults).values({
-    attempt_id: attemptId,
-    score: scored.score,
-    max_score: scored.max_score,
-    percentage: scored.percentage,
-    correct_count: scored.correct_count,
-    total_count: scored.total_count,
-    algorithm_version: scored.algorithm_version,
-    computed_at: scored.computed_at,
-  });
-}
-
-/** Integer hundredths of a point; `questions.points` is `numeric(5,2)`. */
-function pointsToHundredths(value: string): number {
-  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(value);
-  if (match === null) throw new AppError('INTERNAL');
-  return Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
-}
-
-/**
- * The minimum scoring C05-03 needs: stored rows only, integer hundredths, one result object.
- * C05-04 owns the public function and the exhaustive U-501..U-505 suite; this implementation is
- * intentionally the arithmetic core those tests will pin.
- */
-async function scoreStoredAttempt(
-  tx: AssessmentTransaction,
-  attemptId: string,
-): Promise<AttemptResultView> {
-  const [attempt] = await tx
-    .select({ assessment_id: assessmentAttempts.assessment_id })
-    .from(assessmentAttempts)
-    .where(eq(assessmentAttempts.id, attemptId))
-    .limit(1);
-  if (attempt === undefined) throw new AppError('INTERNAL');
-
-  const items = await tx
-    .select({
-      question_id: questions.id,
-      points: questions.points,
-      correct_option_id: questionOptions.id,
-    })
-    .from(questions)
-    .leftJoin(
-      questionOptions,
-      and(
-        eq(questionOptions.question_id, questions.id),
-        eq(questionOptions.is_correct, true),
-      ),
-    )
-    .where(eq(questions.assessment_id, attempt.assessment_id));
-
-  const answers = await tx
-    .select({
-      question_id: studentAnswers.question_id,
-      selected_option_id: studentAnswers.selected_option_id,
-    })
-    .from(studentAnswers)
-    .where(eq(studentAnswers.attempt_id, attemptId));
-  const selectedByQuestion = new Map(
-    answers.map((answer) => [answer.question_id, answer.selected_option_id] as const),
-  );
-
-  let maxScore = 0;
-  let score = 0;
-  let correctCount = 0;
-  for (const item of items) {
-    const points = pointsToHundredths(item.points);
-    maxScore += points;
-    const selected = selectedByQuestion.get(item.question_id);
-    if (selected !== undefined && selected !== null && selected === item.correct_option_id) {
-      score += points;
-      correctCount += 1;
-    }
-  }
-  if (maxScore <= 0) throw new AppError('INTERNAL');
-
-  const percentage = Math.round((score * 10000) / maxScore) / 100;
-  return {
-    score: (score / 100).toFixed(2),
-    max_score: (maxScore / 100).toFixed(2),
-    percentage: percentage.toFixed(2),
-    correct_count: correctCount,
-    total_count: items.length,
-    algorithm_version: ALGORITHM_VERSION,
-    computed_at: new Date(),
-  };
-}
 
 /**
  * OP-ASSESS-08: start or resume the caller's attempt. The assessment is resolved through the
@@ -1222,12 +1121,12 @@ export async function submitAttempt(
       }
 
       const scored = await deps.scoreAttempt(tx, { attemptId: attempt.id });
-      await persistResult(tx, attempt.id, scored);
+      const result = await writeAttemptResult(tx, attempt.id, scored);
       await tx
         .update(assessmentAttempts)
         .set({ status: 'expired', submit_idempotency_key: idempotency_key })
         .where(eq(assessmentAttempts.id, attempt.id));
-      return { result: scored } as const;
+      return { result } as const;
     }
 
     const context = await loadQuestionContext(tx, attempt.assessment_id);
@@ -1238,7 +1137,7 @@ export async function submitAttempt(
 
     await writeAnswerRows(tx, attempt.id, now, contextual.value.answers, context);
     const scored = await deps.scoreAttempt(tx, { attemptId: attempt.id });
-    await persistResult(tx, attempt.id, scored);
+    const result = await writeAttemptResult(tx, attempt.id, scored);
     await tx
       .update(assessmentAttempts)
       .set({
@@ -1247,7 +1146,7 @@ export async function submitAttempt(
         submit_idempotency_key: idempotency_key,
       })
       .where(eq(assessmentAttempts.id, attempt.id));
-    return { result: scored } as const;
+    return { result } as const;
   });
 
   if ('closed' in outcome) throw new AppError('ASSESSMENT_CLOSED');

@@ -41,6 +41,15 @@ export {
 } from './service';
 
 export {
+  scoreAttempt,
+  writeAttemptResult,
+  type AttemptScore,
+  type ScoredItem,
+  type ScoringAnswer,
+  type ScoringItem,
+} from './scoring';
+
+export {
   ATTEMPT_STATUS_TRANSITIONS,
   canTransition,
   computeExpiresAt,
