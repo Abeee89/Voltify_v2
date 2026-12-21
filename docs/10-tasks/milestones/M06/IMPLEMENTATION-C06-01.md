@@ -102,14 +102,16 @@ fallback on quota refusal/provider failure/invalid output, preserving the I-605 
 contract. `outcome` remains distinguishable (`quota_blocked`, `provider_error`, `invalid_output`,
 `success`).
 
-### 4.5 Interim payload validation
+### 4.5 Interim payload validation (SUPERSEDED by C06-02)
 
-Until C06-02 adds the fixed-order `validators.ts`, `service.ts` normalizes and checks candidate
-payload shape, summary length/sentence count, misconception grounding, recommendation target
-resolution, numeric traceability against the decision-7 figures, exact derived `weak_topics`,
-remedial offer bounds, basic markup rejection and Indonesian markers. A rejected candidate maps
-to `invalid_output` and stores the deterministic fallback. This private gate is not a substitute
-for the C06-02 nine-check contract and should be replaced by it in C06-02.
+At C06-01 close, `service.ts` carried a private interim normalization/validation gate because the
+C06-02 validator did not exist yet. C06-02 replaced that gate with
+`validateEvaluationPayload` from `modules/ai-feedback/validators.ts` (the nine checks of
+`IMPLEMENTATION-PLAN.md` §5 step 2 in fixed order) and deleted the private helpers
+(`normalizeCandidatePayload`, `extractNumbers`, `isAllowedNumber`, `buildAllowedNumbers`,
+`estimatedTokens`, `hasIndonesianMarkers`). The mapping is unchanged: a rejected candidate is
+`outcome: 'invalid_output'` and stores the deterministic fallback. See
+`IMPLEMENTATION-C06-02.md`.
 
 ## 5. Tests executed
 
@@ -159,9 +161,8 @@ case in this session beyond `drizzle-kit check`.
 2. **Manual trigger in generated migration.** The S-05 trigger was appended manually because
    Drizzle cannot express it in schema; the snapshot/journal do not record it. A future
    `drizzle-kit generate` must not overwrite it without review.
-3. **C06-02 validators absent.** `modules/ai-feedback/validators.ts` and the fixed nine-check
-   reason codes remain C06-02 work; the service's private validation is interim and may be
-   stricter in some areas (e.g. target resolution when `LearningPort` is omitted).
+3. **C06-02 validators (resolved).** `modules/ai-feedback/validators.ts` was delivered by C06-02
+   and replaced the interim gate; see `IMPLEMENTATION-C06-02.md`.
 4. **C06-03 lifecycle/serving absent.** `approveRemedialSet`, `rejectRemedialSet`,
    `getRemedialQuiz`, `submitRemedialQuiz`, lifecycle predicates and audit/notification legs remain
    C06-03 work. Only the transaction-scoped proposal helper needed for I-607 exists.

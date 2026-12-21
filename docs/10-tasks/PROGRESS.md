@@ -17,7 +17,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | M03 | IN PROGRESS — C03-01/C03-02 accepted at G4 2026-12-07; C03-03 implemented 2026-12-19; C03-04 meter/wiring scenes implemented 2026-12-19 | C03-05 catalog/`OP-SIM-01`, then the M03 test and completion reports | C03-05 remains; E-301..E-304 and the frame trace are NOT RUN without a seeded database (KI-2); T03-016 needs Playwright/Android emulation |
 | M04 | IN PROGRESS — C04-01..C04-05 implemented 2026-12-19/20 (5 of 5 chapters; closure evidence and the human gate remain) | M04 test and completion reports, then G5 | `BLK-003` for a production provider; C04-05 unit suite green (42 tests), but I-406/I-408 database rows are BLOCKED without `DATABASE_URL` (KI-2); the hourly-vs-daily quota window needs a human decision (`IMPLEMENTATION-C04-05.md` §8) and the C04-01 stub contract still has 3 failing fixtures |
 | M05 | IN PROGRESS — C05-01..C05-06 implemented 2026-12-20/21 (6 of 6 chapters; closure evidence and the human gate remain) | M05 test and completion reports, then the human gate | `DATABASE_URL` absent, so `0007_careless_mephistopheles` is generated but unapplied and I-501..I-514 are BLOCKED (KI-2); `audit_logs` is absent (F-126), so the `deleteQuestion`, `assessment.publish`, `assessment.close`, `attempt.void` and `retake.grant` audit rows are PARTIAL; M10's `notifyAssessmentPublished` is not built, so `publishAssessment` requires the injected writer; C05-05 projections and U-512/U-513/U-517 are complete locally while I-508/I-512 wait on the disposable branch; C05-06 bank/reuse/distribution and U-514/U-515/U-516 are complete locally while I-513/I-514 wait on the disposable branch; the three M05 specification instances exist |
-| M06 | IN PROGRESS — C06-01 implemented 2026-12-21 (1 of 3 chapters; C06-02/C06-03 and closure remain) | C06-02 nine-check validators, then C06-03 remedial lifecycle and micro-quiz serving | `DATABASE_URL`/`AUTH_SECRET` absent, so `0008_bitter_black_widow` is generated but unapplied and I-601..I-607/I-611/I-612/I-615/I-616 are BLOCKED (KI-2); C06-01 unit suite green (25 tests); the S-05 trigger is appended manually to the migration; G7 is not raised and M06 tasks remain `OPEN` per plan decision 2 |
+| M06 | IN PROGRESS — C06-01 implemented 2026-12-21, C06-02 implemented 2026-12-21 (2 of 3 chapters; C06-03 and closure remain) | C06-03 remedial lifecycle and micro-quiz serving, then the integration suite on a disposable Neon branch | `DATABASE_URL`/`AUTH_SECRET` absent, so `0008_bitter_black_widow` is generated but unapplied and I-601..I-607/I-611/I-612/I-615/I-616 and I-603 are BLOCKED (KI-2); `tests/unit/feedback` green (4 files, 53 tests) with U-603/U-604/U-605 added by C06-02; the S-05 trigger is appended manually to the migration; G7 is not raised and M06 tasks remain `OPEN` per plan decision 2 |
 | M07 | NOT STARTED | prompt 9 plan after G9 | G9; `BLK-002`, `BLK-003` |
 | M08 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M09 | NOT STARTED | prompt 9 plan after G9 | G9 |
@@ -351,6 +351,19 @@ refusal/provider failure/invalid output, and pure `getEvaluationForAttempt`. Uni
 errors outside M06. Integration scenarios in `tests/integration/feedback/evaluation.test.ts` are
 collected and skipped without `DATABASE_URL`/`AUTH_SECRET`; C06-02 validators and C06-03
 lifecycle/serving remain. Report: `docs/10-tasks/milestones/M06/IMPLEMENTATION-C06-01.md`.
+
+**C06-02 (Narrative composition and validation)** — implemented 2026-12-21:
+`modules/ai-feedback/validators.ts` exports `validateEvaluationPayload`, running the nine checks
+of M06 plan decision 8 in fixed order (`schema_invalid`, `summary_too_long`,
+`misconception_ungrounded`, `recommendation_unresolved`, `number_untraceable`,
+`weak_topics_mismatch`, `remedial_offer_invalid`, `markup_rejected`, `language_rejected`) and
+returning the derived `weak_topics` regardless of the model's echo. `service.ts` now calls it in
+place of the C06-01 interim gate (which was deleted); `index.ts` re-exports the validator surface.
+Unit tests `tests/unit/feedback/validators.test.ts` (26 tests) cover U-603/U-604/U-605; the
+service suite gained two validator-wiring cases. `tests/unit/feedback` 53 tests PASS, `npx eslint`
+PASS, `npx tsc --noEmit` has only pre-existing errors outside M06, `npm run db:generate` reports
+no schema change. `I-603` remains BLOCKED without `DATABASE_URL`/`AUTH_SECRET`. Report:
+`docs/10-tasks/milestones/M06/IMPLEMENTATION-C06-02.md`.
 
 ## 4. Next Actions
 

@@ -26,6 +26,7 @@ import {
   weakestTopic,
 } from './policy';
 import { selectRemedialItems } from './selection';
+import { validateEvaluationPayload } from './validators';
 import type {
   AttemptResultFigures,
   FeedbackAttempt,
@@ -40,7 +41,6 @@ import type {
   MisconceptionRow,
   Recommendation,
   RecommendationKind,
-  RemedialOffer,
   TopicBankQuestion,
   TopicTargets,
 } from './ports';
@@ -301,181 +301,6 @@ function configuredMasteryThreshold(): number {
   } catch {
     return MASTERY_THRESHOLD_PERCENT;
   }
-}
-
-function extractNumbers(text: string): number[] {
-  const values: number[] = [];
-  for (const match of text.match(/\d+(?:[.,]\d+)*/g) ?? []) {
-    let numeric: number;
-    if (/^\d{1,3}(?:\.\d{3})+$/.test(match) || /^\d{1,3}(?:,\d{3})+$/.test(match)) {
-      numeric = Number(match.replace(/[.,]/g, ''));
-    } else if (/^\d+,\d+$/.test(match)) {
-      numeric = Number(match.replace(',', '.'));
-    } else {
-      numeric = Number(match);
-    }
-    if (Number.isFinite(numeric)) values.push(numeric);
-  }
-  return values;
-}
-
-function isAllowedNumber(value: number, allowed: ReadonlySet<number>): boolean {
-  for (const candidate of allowed) {
-    if (Math.abs(candidate - value) < 1e-6) return true;
-  }
-  return false;
-}
-
-function buildAllowedNumbers(input: FeedbackEvaluationInput, items: readonly ItemOutcome[]): Set<number> {
-  const allowed = new Set<number>();
-  const add = (value: number | null | undefined): void => {
-    if (typeof value === 'number' && Number.isFinite(value)) allowed.add(value);
-  };
-  add(input.score);
-  add(input.maxScore);
-  add(input.percentage);
-  add(input.correctCount);
-  add(input.totalCount);
-  add(input.totalCount - input.correctCount);
-  add(items.length);
-  const diagnosisCounts = new Map<string, number>();
-  for (const item of items) {
-    add(item.orderIndex);
-    if (item.diagnosis !== undefined) {
-      diagnosisCounts.set(item.diagnosis, (diagnosisCounts.get(item.diagnosis) ?? 0) + 1);
-      for (const value of extractNumbers(item.diagnosis)) allowed.add(value);
-    }
-  }
-  for (const count of diagnosisCounts.values()) add(count);
-  return allowed;
-}
-
-function estimatedTokens(text: string): number {
-  const words = text.trim().split(/\s+/).filter((word) => word.length > 0).length;
-  return words * 1.3;
-}
-
-function hasIndonesianMarkers(text: string): boolean {
-  const words = text.toLowerCase().match(/[a-z]+/g) ?? [];
-  const markers = new Set([
-    'dan', 'yang', 'kamu', 'dari', 'untuk', 'tidak', 'dengan', 'soal', 'topik', 'jawaban',
-    'belum', 'sudah', 'ini', 'itu', 'pada', 'atau', 'akan', 'bisa', 'lebih', 'benar', 'salah',
-    'skor', 'hasil', 'sementara', 'tanpa', 'latihan', 'materi', 'modul', 'simulasi', 'tepat',
-    'perlu', 'diperkuat', 'tercatat', 'diagnosis', 'kerjakan', 'memperkuat', 'pemahamanmu',
-  ]);
-  return words.some((word) => markers.has(word));
-}
-
-function normalizeCandidatePayload(
-  candidate: unknown,
-  input: FeedbackEvaluationInput,
-  items: readonly ItemOutcome[],
-  weakTopics: readonly string[],
-  weakest: string | null,
-  allowedTargets: ReadonlySet<string>,
-): FeedbackPayload | null {
-  if (!isRecord(candidate)) return null;
-
-  const summary = stringValue(candidate.summary);
-  if (summary === null) return null;
-  if (estimatedTokens(summary) > 300) return null;
-  const sentences = summary.split(/[.!?]+/u).filter((part) => part.trim().length > 0);
-  if (sentences.length > 4) return null;
-
-  const rawMap = candidate.misconception_map;
-  if (!Array.isArray(rawMap)) return null;
-  const misconceptionMap: MisconceptionRow[] = [];
-  for (const entry of rawMap) {
-    if (!isRecord(entry)) return null;
-    const topicTag = stringValue(entry.topic_tag);
-    const misconception = stringValue(entry.misconception);
-    const evidence = stringValue(entry.evidence);
-    if (topicTag === null || misconception === null || evidence === null) return null;
-    if (estimatedTokens(`${misconception} ${evidence}`) > 80) return null;
-    misconceptionMap.push({ topic_tag: topicTag, misconception, evidence });
-  }
-
-  const rawWeak = candidate.weak_topics;
-  if (!Array.isArray(rawWeak) || rawWeak.some((value) => typeof value !== 'string')) return null;
-  const modelWeak = rawWeak as string[];
-  if (
-    modelWeak.length !== weakTopics.length ||
-    modelWeak.some((value, index) => value !== weakTopics[index])
-  ) {
-    return null;
-  }
-
-  const rawRecommendations = candidate.recommendations;
-  if (!Array.isArray(rawRecommendations) || rawRecommendations.length > 5) return null;
-  const recommendations: Recommendation[] = [];
-  for (const entry of rawRecommendations) {
-    if (!isRecord(entry)) return null;
-    const kind = stringValue(entry.kind);
-    const targetId = stringValue(entry.target_id);
-    const reason = stringValue(entry.reason);
-    if (
-      kind === null ||
-      !RECOMMENDATION_KINDS.includes(kind as RecommendationKind) ||
-      targetId === null ||
-      reason === null ||
-      !allowedTargets.has(targetId)
-    ) {
-      return null;
-    }
-    recommendations.push({ kind: kind as RecommendationKind, target_id: targetId, reason });
-  }
-
-  const rawOffer = candidate.remedial_offer;
-  if (!isRecord(rawOffer)) return null;
-  const offerTopic = stringValue(rawOffer.topic_tag);
-  const offerCount = finiteNumber(rawOffer.item_count);
-  if (
-    offerTopic === null ||
-    offerCount === null ||
-    !Number.isInteger(offerCount) ||
-    offerCount < REMEDIAL_ITEM_MIN ||
-    offerCount > REMEDIAL_ITEM_MAX
-  ) {
-    return null;
-  }
-  if (weakest !== null && offerTopic !== weakest) return null;
-  const remedialOffer: RemedialOffer = { topic_tag: offerTopic, item_count: offerCount };
-
-  const wrongItems = items.filter((item) => !item.isCorrect);
-  if (misconceptionMap.length !== wrongItems.length) return null;
-  const consumed = new Set<number>();
-  for (const wrong of wrongItems) {
-    const matchIndex = misconceptionMap.findIndex(
-      (row, index) =>
-        !consumed.has(index) &&
-        row.topic_tag === wrong.topicTag &&
-        (wrong.diagnosis === undefined || row.misconception.includes(wrong.diagnosis)),
-    );
-    if (matchIndex < 0) return null;
-    consumed.add(matchIndex);
-  }
-
-  const allowedNumbers = buildAllowedNumbers(input, items);
-  const numericTexts = [summary, ...misconceptionMap.map((row) => row.evidence)];
-  for (const text of numericTexts) {
-    for (const value of extractNumbers(text)) {
-      if (!isAllowedNumber(value, allowedNumbers)) return null;
-    }
-  }
-
-  const markupText = [summary, ...misconceptionMap.flatMap((row) => [row.misconception, row.evidence])].join('\n');
-  if (/<[^>]+>/u.test(markupText) || /!\[/u.test(markupText) || /https?:\/\//iu.test(markupText)) {
-    return null;
-  }
-  if (!hasIndonesianMarkers(summary)) return null;
-
-  return {
-    summary,
-    misconception_map: misconceptionMap,
-    weak_topics: [...weakTopics],
-    recommendations,
-    remedial_offer: remedialOffer,
-  };
 }
 
 function withRemedialRecommendation(
@@ -748,18 +573,15 @@ export async function evaluateAttempt(
           if (targets.simulationId !== undefined) allowedTargets.add(targets.simulationId);
         }
         if (proposalSetId !== undefined) allowedTargets.add(proposalSetId);
-        validatedPayload = normalizeCandidatePayload(
-          generated.payload,
-          inputRecord,
-          items,
-          weakTopics,
-          weakest,
-          allowedTargets,
-        );
-        if (validatedPayload === null) {
+        const validation = validateEvaluationPayload(inputRecord, generated.payload, {
+          allowedTargetIds: allowedTargets,
+          thresholdPercent: threshold,
+        });
+        if (!validation.ok) {
           outcome = 'invalid_output';
           fallback = true;
         } else {
+          validatedPayload = validation.value;
           outcome = 'success';
           fallback = false;
         }

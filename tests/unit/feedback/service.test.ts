@@ -450,4 +450,46 @@ describe('C06-01 evaluateAttempt orchestration', () => {
     expect(stored?.summary).toContain('Skor kamu 50 dari 100.');
     expect(h.generateCalls).toHaveLength(1);
   });
+
+  it('stores the derived weak topics when the model echoes a different list', async () => {
+    const h = makeDeps({
+      generate: async () => ({
+        payload: { ...validPayload(), weak_topics: ['daya-listrik'] },
+        generatedWithoutAi: false,
+        promptKey: 'diagnostic-feedback',
+        promptVersion: 1,
+        model: 'stub-model',
+        chunkIds: [chunkId],
+        retrievedModules: [],
+        outcome: 'success',
+      }),
+    });
+    const result = await evaluateAttempt(studentActor, { attemptId }, h.deps);
+    expect(result.outcome).toBe('invalid_output');
+    expect(result.generated_without_ai).toBe(true);
+    expect(result.weak_topics).toEqual(['hukum-ohm']);
+    expect(fake.evaluations[0].weak_topics).toEqual(['hukum-ohm']);
+  });
+
+  it('falls back when the candidate summary carries an external link', async () => {
+    const h = makeDeps({
+      generate: async () => ({
+        payload: {
+          ...validPayload(),
+          summary: 'Skor kamu 50 dari 100. Lihat https://contoh.test/materi.',
+        },
+        generatedWithoutAi: false,
+        promptKey: 'diagnostic-feedback',
+        promptVersion: 1,
+        model: 'stub-model',
+        chunkIds: [chunkId],
+        retrievedModules: [],
+        outcome: 'success',
+      }),
+    });
+    const result = await evaluateAttempt(studentActor, { attemptId }, h.deps);
+    expect(result.outcome).toBe('invalid_output');
+    expect(result.generated_without_ai).toBe(true);
+    expect(result.summary.startsWith(FALLBACK_NOTICE)).toBe(true);
+  });
 });
