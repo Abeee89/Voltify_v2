@@ -1,6 +1,6 @@
 import 'server-only';
 import { and, asc, desc, eq, isNull, lte, sql } from 'drizzle-orm';
-import { db } from '@/platform/db/client';
+import { db, type Db } from '@/platform/db/client';
 import {
   assessmentAttempts,
   assessmentResults,
@@ -21,6 +21,7 @@ import {
   parseDeleteQuestion,
   parseGrantRetake,
   parsePublishAssessment,
+  parseReviewAttempt,
   parseSaveMeta,
   parseSaveOptions,
   parseSaveQuestion,
@@ -32,7 +33,11 @@ import {
 import {
   canTransition,
   computeExpiresAt,
+  isClosed,
   isWithinWindow,
+  keysRevealed,
+  type AssessmentClosure,
+  type AttemptStateSnapshot,
   type AttemptStatus,
 } from './policy';
 import {
@@ -42,6 +47,29 @@ import {
   type AttemptResultView,
   type AttemptScore,
 } from './scoring';
+import {
+  projectAttemptItems,
+  projectReview,
+  projectStoredResult,
+  projectTeacherResults,
+  type AttemptItemView,
+  type AttemptReviewProjection,
+  type ProjectionRow,
+  type TeacherResultsProjection,
+} from './projection';
+
+export type {
+  AttemptItemView,
+  AttemptOptionView,
+  AttemptReviewProjection,
+  ProjectionRow,
+  ReviewItemView,
+  ReviewOptionView,
+  StoredResultRow,
+  TeacherResultItemView,
+  TeacherResultOptionView,
+  TeacherResultsProjection,
+} from './projection';
 
 
 /*
@@ -596,20 +624,6 @@ export async function closeAssessment(headers: Headers, input: unknown): Promise
 
 // --- OP-ASSESS-07..10: attempt lifecycle -------------------------------------
 
-export interface AttemptOptionView {
-  readonly id: string;
-  readonly label: string;
-  readonly text_markdown: string;
-}
-
-export interface AttemptItemView {
-  readonly id: string;
-  readonly order_index: number;
-  readonly stem_markdown: string;
-  readonly points: string;
-  readonly options: readonly AttemptOptionView[];
-}
-
 export interface SavedAnswerView {
   readonly question_id: string;
   readonly selected_option_id: string | null;
@@ -698,35 +712,7 @@ async function loadAttemptPayload(
     .innerJoin(questionOptions, eq(questionOptions.question_id, questions.id))
     .where(eq(questions.assessment_id, attempt.assessment_id))
     .orderBy(asc(questions.order_index), asc(questionOptions.label));
-
-  const byId = new Map<
-    string,
-    {
-      id: string;
-      order_index: number;
-      stem_markdown: string;
-      points: string;
-      options: AttemptOptionView[];
-    }
-  >();
-  for (const row of rows) {
-    let item = byId.get(row.question_id);
-    if (item === undefined) {
-      item = {
-        id: row.question_id,
-        order_index: row.order_index,
-        stem_markdown: row.stem_markdown,
-        points: row.points,
-        options: [],
-      };
-      byId.set(row.question_id, item);
-    }
-    item.options.push({
-      id: row.option_id,
-      label: row.label,
-      text_markdown: row.text_markdown,
-    });
-  }
+  const items = projectAttemptItems(rows);
 
   const saved = await tx
     .select({
@@ -738,7 +724,7 @@ async function loadAttemptPayload(
     .where(eq(studentAnswers.attempt_id, attempt.id))
     .orderBy(asc(questions.order_index));
 
-  return { items: [...byId.values()], saved_answers: saved };
+  return { items, saved_answers: saved };
 }
 
 async function loadStoredResult(
@@ -758,7 +744,7 @@ async function loadStoredResult(
     .from(assessmentResults)
     .where(eq(assessmentResults.attempt_id, attemptId))
     .limit(1);
-  return row ?? null;
+  return row === undefined ? null : projectStoredResult(row);
 }
 
 interface QuestionContext {
@@ -1052,6 +1038,159 @@ export async function getAttemptState(
       ? 'expired'
       : latest.status;
   return { ...latest, status };
+}
+
+async function loadReviewRows(
+  executor: Db,
+  attemptId: string,
+  assessmentId: string,
+  reveal: boolean,
+): Promise<ProjectionRow[]> {
+  const safeColumns = {
+    question_id: questions.id,
+    order_index: questions.order_index,
+    stem_markdown: questions.stem_markdown,
+    points: questions.points,
+    option_id: questionOptions.id,
+    label: questionOptions.label,
+    text_markdown: questionOptions.text_markdown,
+    selected_option_id: studentAnswers.selected_option_id,
+  } as const;
+  const answerJoin = and(
+    eq(studentAnswers.attempt_id, attemptId),
+    eq(studentAnswers.question_id, questions.id),
+  );
+  if (!reveal) {
+    return executor
+      .select(safeColumns)
+      .from(questions)
+      .innerJoin(questionOptions, eq(questionOptions.question_id, questions.id))
+      .leftJoin(studentAnswers, answerJoin)
+      .where(eq(questions.assessment_id, assessmentId))
+      .orderBy(asc(questions.order_index), asc(questionOptions.label));
+  }
+  return executor
+    .select({
+      ...safeColumns,
+      is_correct: questionOptions.is_correct,
+      distractor_diagnosis: questionOptions.distractor_diagnosis,
+    })
+    .from(questions)
+    .innerJoin(questionOptions, eq(questionOptions.question_id, questions.id))
+    .leftJoin(studentAnswers, answerJoin)
+    .where(eq(questions.assessment_id, assessmentId))
+    .orderBy(asc(questions.order_index), asc(questionOptions.label));
+}
+
+async function loadStoredResultForReview(
+  executor: Db,
+  attemptId: string,
+): Promise<AttemptResultView | null> {
+  const [row] = await executor
+    .select({
+      score: assessmentResults.score,
+      max_score: assessmentResults.max_score,
+      percentage: assessmentResults.percentage,
+      correct_count: assessmentResults.correct_count,
+      total_count: assessmentResults.total_count,
+      algorithm_version: assessmentResults.algorithm_version,
+      computed_at: assessmentResults.computed_at,
+    })
+    .from(assessmentResults)
+    .where(eq(assessmentResults.attempt_id, attemptId))
+    .limit(1);
+  return row === undefined ? null : projectStoredResult(row);
+}
+
+export interface StudentReviewAttemptResult extends AttemptReviewProjection {
+  readonly attempt_id: string;
+  readonly assessment_id: string;
+  readonly status: AttemptStatus;
+  readonly result: AttemptResultView | null;
+}
+
+export interface TeacherReviewAttemptResult extends TeacherResultsProjection {
+  readonly attempt_id: string;
+  readonly assessment_id: string;
+  readonly status: AttemptStatus;
+  readonly result: AttemptResultView | null;
+}
+
+export type ReviewAttemptResult = StudentReviewAttemptResult | TeacherReviewAttemptResult;
+
+/**
+ * C05-05: read one attempt for review (`RD-ASSESS-02`/`RD-ASSESS-03`).
+ *
+ * - a student reaches only their own attempt (`assessment_attempts.student_id = $actor`);
+ * - a teacher reaches only an attempt of a class they own and that is not archived;
+ * - the key columns are selected only after `keysRevealed` (closed assessment and the student's
+ *   own attempt not `in_progress`) or, for the teacher, after `isClosed`;
+ * - the stored result is returned verbatim, never recomputed here.
+ */
+export async function reviewAttempt(
+  actor: Actor,
+  input: { readonly attemptId: string },
+): Promise<ReviewAttemptResult> {
+  if (actor.role !== 'student' && actor.role !== 'teacher') throw new AppError('FORBIDDEN');
+  const parsed = parseReviewAttempt({ attempt_id: input.attemptId });
+  if (!parsed.ok) throw new AppError('NOT_FOUND');
+  const attemptId = parsed.value.attempt_id;
+
+  const [record] = await db
+    .select({
+      attempt_id: assessmentAttempts.id,
+      assessment_id: assessments.id,
+      attempt_status: assessmentAttempts.status,
+      assessment_status: assessments.status,
+      closes_at: assessments.closes_at,
+    })
+    .from(assessmentAttempts)
+    .innerJoin(assessments, eq(assessments.id, assessmentAttempts.assessment_id))
+    .innerJoin(classes, eq(classes.id, assessmentAttempts.class_id))
+    .where(
+      actor.role === 'student'
+        ? and(
+            eq(assessmentAttempts.id, attemptId),
+            eq(assessmentAttempts.student_id, actor.userId),
+          )
+        : and(
+            eq(assessmentAttempts.id, attemptId),
+            eq(classes.teacher_id, actor.userId),
+            isNull(classes.archived_at),
+          ),
+    )
+    .limit(1);
+  if (record === undefined) throw new AppError('NOT_FOUND');
+
+  const assessment: AssessmentClosure = {
+    status: record.assessment_status,
+    closes_at: record.closes_at,
+  };
+  const attempt: AttemptStateSnapshot = { status: record.attempt_status };
+  const now = new Date();
+  const result = await loadStoredResultForReview(db, record.attempt_id);
+
+  if (actor.role === 'student') {
+    const reveal = keysRevealed(assessment, attempt, now);
+    const rows = await loadReviewRows(db, record.attempt_id, record.assessment_id, reveal);
+    return {
+      attempt_id: record.attempt_id,
+      assessment_id: record.assessment_id,
+      status: record.attempt_status,
+      result,
+      ...projectReview(rows, assessment, attempt, now),
+    };
+  }
+
+  const reveal = isClosed(assessment, now);
+  const rows = await loadReviewRows(db, record.attempt_id, record.assessment_id, reveal);
+  return {
+    attempt_id: record.attempt_id,
+    assessment_id: record.assessment_id,
+    status: record.attempt_status,
+    result,
+    ...projectTeacherResults(rows, assessment, now),
+  };
 }
 
 /**

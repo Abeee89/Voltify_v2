@@ -479,6 +479,15 @@ export function parseSubmitAttempt(
   return errors.length > 0 ? { ok: false, errors } : base;
 }
 
+export const reviewAttemptSchema = z.object({
+  attempt_id: z.uuid('Percobaan tidak dikenali.'),
+});
+
+export function parseReviewAttempt(
+  input: unknown,
+): ValidationResult<z.infer<typeof reviewAttemptSchema>> {
+  return toResult(reviewAttemptSchema, input);
+}
 export const bankFilterSchema = z.object({
   topic_tag: z.enum(APPROVED_TOPIC_TAGS, 'Pilih topik yang tersedia.').optional(),
   cognitive_level: z.enum(COGNITIVE_LEVELS, 'Pilih tingkat kognitif yang valid.').optional(),
@@ -502,3 +511,4 @@ export type VoidAttempt = z.infer<typeof voidAttemptSchema>;
 export type SubmitAttempt = z.infer<typeof submitAttemptSchema>;
 export type BankFilter = z.infer<typeof bankFilterSchema>;
 export type StartAttempt = z.infer<typeof startAttemptSchema>;
+export type ReviewAttempt = z.infer<typeof reviewAttemptSchema>;

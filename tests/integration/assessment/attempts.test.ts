@@ -28,11 +28,14 @@ import { AppError } from '@/platform/errors/app-error';
 import type { Auth } from '@/platform/auth/server';
 import type { Db } from '@/platform/db/client';
 import type {
+  AttemptReviewProjection,
   AttemptStateResult,
   GrantRetakeResult,
+  ReviewAttemptResult,
   StartAttemptResult,
   SubmitAttemptDeps,
   SubmitAttemptResult,
+  TeacherResultsProjection,
 } from '@/modules/assessment/service';
 
 const configured = Boolean(process.env.DATABASE_URL && process.env.AUTH_SECRET);
@@ -56,6 +59,14 @@ type GetAttemptState = (
   actor: { readonly userId: string; readonly role: 'student'; readonly status: 'active' },
   input: { readonly assessmentId: string },
 ) => Promise<AttemptStateResult | null>;
+type ReviewAttempt = (
+  actor: {
+    readonly userId: string;
+    readonly role: 'student' | 'teacher';
+    readonly status: 'active';
+  },
+  input: { readonly attemptId: string },
+) => Promise<ReviewAttemptResult>;
 
 interface Harness {
   readonly db: Db;
@@ -65,6 +76,7 @@ interface Harness {
   readonly grantRetake: GrantRetake;
   readonly voidAttempt: VoidAttempt;
   readonly getAttemptState: GetAttemptState;
+  readonly reviewAttempt: ReviewAttempt;
 }
 
 interface Fixtures {
@@ -247,6 +259,7 @@ suite('Assessment attempts integration: lifecycle, submission, retake (needs Neo
       grantRetake: assessment.grantRetake,
       voidAttempt: assessment.voidAttempt,
       getAttemptState: assessment.getAttemptState as GetAttemptState,
+      reviewAttempt: assessment.reviewAttempt,
     };
 
     const teacherEmail = `guru-c0503-${RUN}@example.test`;
@@ -676,6 +689,93 @@ suite('Assessment attempts integration: lifecycle, submission, retake (needs Neo
     expect(await resultCount(retakeAttemptId)).toBe(0);
   });
 
+  it('I-508: ignores forged score fields and isolates a fresh read from a mutated response', async () => {
+    const started = await harness.startAttempt(studentFourHeaders, {
+      assessment_id: fixtures.assessmentId,
+    });
+    attemptIds.push(started.attempt_id);
+
+    const submitted = await harness.submitAttempt(studentFourHeaders, {
+      attempt_id: started.attempt_id,
+      score: '999.99',
+      percentage: '100.00',
+      answers: [
+        {
+          question_id: fixtures.questionOneId,
+          selected_option_id: fixtures.questionOneCorrectId,
+          is_correct: true,
+          points: '999.00',
+        },
+        {
+          question_id: fixtures.questionTwoId,
+          selected_option_id: fixtures.questionTwoWrongId,
+          is_correct: true,
+          points: '999.00',
+        },
+      ],
+      idempotency_key: `submit-${RUN}-tamper`,
+    });
+
+    expect(submitted.result.score).toBe('2.50');
+    expect(submitted.result.max_score).toBe('3.50');
+    expect(submitted.result.percentage).toBe('71.43');
+    expect(submitted.result.correct_count).toBe(1);
+    expect(submitted.result.total_count).toBe(2);
+
+    const scoring = await import('@/modules/assessment/scoring');
+    const recomputed = await harness.db.transaction((tx) =>
+      scoring.scoreStoredAttempt(tx, started.attempt_id),
+    );
+    const [storedRow] = await harness.db
+      .select({
+        score: assessmentResults.score,
+        max_score: assessmentResults.max_score,
+        percentage: assessmentResults.percentage,
+        correct_count: assessmentResults.correct_count,
+        total_count: assessmentResults.total_count,
+        algorithm_version: assessmentResults.algorithm_version,
+      })
+      .from(assessmentResults)
+      .where(eq(assessmentResults.attempt_id, started.attempt_id))
+      .limit(1);
+    expect(storedRow?.score).toBe(recomputed.score);
+    expect(storedRow?.max_score).toBe(recomputed.max_score);
+    expect(storedRow?.percentage).toBe(recomputed.percentage);
+    expect(storedRow?.correct_count).toBe(recomputed.correct_count);
+    expect(storedRow?.total_count).toBe(recomputed.total_count);
+    expect(storedRow?.algorithm_version).toBe(recomputed.algorithm_version);
+
+    const storedAnswers = await harness.db
+      .select({
+        question_id: studentAnswers.question_id,
+        is_correct: studentAnswers.is_correct,
+      })
+      .from(studentAnswers)
+      .where(eq(studentAnswers.attempt_id, started.attempt_id));
+    const verdictByQuestion = new Map(
+      storedAnswers.map((answer) => [answer.question_id, answer.is_correct] as const),
+    );
+    expect(verdictByQuestion.get(fixtures.questionOneId)).toBe(true);
+    expect(verdictByQuestion.get(fixtures.questionTwoId)).toBe(false);
+
+    const mutable = submitted.result as unknown as {
+      score: string;
+      percentage: string;
+    };
+    mutable.score = '0.00';
+    mutable.percentage = '0.00';
+
+    const fresh = await harness.reviewAttempt(
+      { userId: fixtures.studentFourId, role: 'student', status: 'active' },
+      { attemptId: started.attempt_id },
+    );
+    expect(fresh.result?.score).toBe('2.50');
+    expect(fresh.result?.percentage).toBe('71.43');
+    expect((fresh as AttemptReviewProjection).items[0]?.selected_option_id).toBe(
+      fixtures.questionOneCorrectId,
+    );
+  });
+
   it('I-510: bounds the void reason, enforces ownership and retains the result', async () => {
     const shortReason = await refusalOf(() =>
       harness.voidAttempt(teacherHeaders, {
@@ -760,5 +860,118 @@ suite('Assessment attempts integration: lifecycle, submission, retake (needs Neo
         .set({ must_change_credential: false })
         .where(eq(users.id, fixtures.studentFourId));
     }
+  });
+
+  it('I-512: gates review keys on closure and non-open attempts, and scans serialized payloads', async () => {
+    const assessmentId = await createAssessment();
+    const questionId = await createQuestion(assessmentId, 1, '2.00');
+    const options = await createOptions(questionId, 'A');
+    const correctId = options.get('A') ?? '';
+    const wrongId = options.get('B') ?? '';
+
+    const submittedAttempt = await harness.startAttempt(studentFourHeaders, {
+      assessment_id: assessmentId,
+    });
+    attemptIds.push(submittedAttempt.attempt_id);
+    await harness.submitAttempt(studentFourHeaders, {
+      attempt_id: submittedAttempt.attempt_id,
+      answers: [{ question_id: questionId, selected_option_id: wrongId }],
+      idempotency_key: `submit-${RUN}-review-1`,
+    });
+
+    const openAttempt = await harness.startAttempt(studentOneHeaders, {
+      assessment_id: assessmentId,
+    });
+    attemptIds.push(openAttempt.attempt_id);
+
+    const studentFour = {
+      userId: fixtures.studentFourId,
+      role: 'student' as const,
+      status: 'active' as const,
+    };
+    const studentOne = {
+      userId: fixtures.studentOneId,
+      role: 'student' as const,
+      status: 'active' as const,
+    };
+    const teacher = {
+      userId: fixtures.teacherId,
+      role: 'teacher' as const,
+      status: 'active' as const,
+    };
+    const foreignTeacher = {
+      userId: fixtures.colleagueId,
+      role: 'teacher' as const,
+      status: 'active' as const,
+    };
+
+    const openReview = (await harness.reviewAttempt(studentFour, {
+      attemptId: submittedAttempt.attempt_id,
+    })) as AttemptReviewProjection;
+    expect(openReview.keys_revealed).toBe(false);
+    expect(openReview.items[0]?.selected_option_id).toBe(wrongId);
+    expect('correct_option_id' in (openReview.items[0] ?? {})).toBe(false);
+    const openSerialized = JSON.stringify(openReview);
+    expect(openSerialized).not.toContain('is_correct');
+    expect(openSerialized).not.toContain('distractor_diagnosis');
+    expect(openSerialized).not.toContain(DIAGNOSIS);
+
+    const openTeacherReview = (await harness.reviewAttempt(teacher, {
+      attemptId: submittedAttempt.attempt_id,
+    })) as TeacherResultsProjection;
+    expect(openTeacherReview.keys_revealed).toBe(false);
+    const openTeacherSerialized = JSON.stringify(openTeacherReview);
+    expect(openTeacherSerialized).not.toContain('is_correct');
+    expect(openTeacherSerialized).not.toContain('distractor_diagnosis');
+    expect(openTeacherSerialized).not.toContain(DIAGNOSIS);
+
+    const foreign = await refusalOf(() =>
+      harness.reviewAttempt(foreignTeacher, { attemptId: submittedAttempt.attempt_id }),
+    );
+    expect(foreign.code).toBe('NOT_FOUND');
+    const foreignStudent = await refusalOf(() =>
+      harness.reviewAttempt(studentOne, { attemptId: submittedAttempt.attempt_id }),
+    );
+    expect(foreignStudent.code).toBe('NOT_FOUND');
+
+    await harness.db
+      .update(assessments)
+      .set({ status: 'closed' })
+      .where(eq(assessments.id, assessmentId));
+
+    const closedReview = (await harness.reviewAttempt(studentFour, {
+      attemptId: submittedAttempt.attempt_id,
+    })) as AttemptReviewProjection;
+    expect(closedReview.keys_revealed).toBe(true);
+    expect(closedReview.items[0]?.correct_option_id).toBe(correctId);
+    const closedOptions = new Map(
+      (closedReview.items[0]?.options ?? []).map((option) => [option.id, option] as const),
+    );
+    expect(closedOptions.get(wrongId)?.distractor_diagnosis).toContain(DIAGNOSIS);
+    expect('distractor_diagnosis' in (closedOptions.get(correctId) ?? {})).toBe(false);
+    expect(JSON.stringify(closedReview)).not.toContain('is_correct');
+
+    const inProgressReview = (await harness.reviewAttempt(studentOne, {
+      attemptId: openAttempt.attempt_id,
+    })) as AttemptReviewProjection;
+    expect(inProgressReview.keys_revealed).toBe(false);
+    expect('correct_option_id' in (inProgressReview.items[0] ?? {})).toBe(false);
+    const inProgressSerialized = JSON.stringify(inProgressReview);
+    expect(inProgressSerialized).not.toContain('is_correct');
+    expect(inProgressSerialized).not.toContain('distractor_diagnosis');
+    expect(inProgressSerialized).not.toContain(DIAGNOSIS);
+
+    const closedTeacherReview = (await harness.reviewAttempt(teacher, {
+      attemptId: submittedAttempt.attempt_id,
+    })) as TeacherResultsProjection;
+    expect(closedTeacherReview.keys_revealed).toBe(true);
+    const closedTeacherOptions = new Map(
+      (closedTeacherReview.items[0]?.options ?? []).map(
+        (option) => [option.id, option] as const,
+      ),
+    );
+    expect(closedTeacherOptions.get(correctId)?.is_correct).toBe(true);
+    expect(closedTeacherOptions.get(wrongId)?.is_correct).toBe(false);
+    expect(closedTeacherOptions.get(wrongId)?.distractor_diagnosis).toContain(DIAGNOSIS);
   });
 });
