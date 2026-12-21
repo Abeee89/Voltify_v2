@@ -17,6 +17,7 @@ Related: `DEPLOYMENT.md`, `docs/02-architecture/TECH-STACK.md` §4, `SECURITY-CH
 | `AI_PROVIDER_API_KEY_<NAME>` | secret | none (stub) | provider key | provider key | `platform/ai/providers` |
 | `AI_QUOTA_STUDENT_DAILY` | config | 10 | 10 | 10 | `ai-core` quota |
 | `AI_QUOTA_CLASS_DAILY` | config | 100 | 100 | 100 | `ai-core` quota |
+| `AI_FEEDBACK_MASTERY_THRESHOLD_PERCENT` | config | 75 | 75 | 75 | `ai-feedback` policy |
 | `EXPORT_LIMIT_PER_HOUR` | config | 5 | 5 | 5 | export handler |
 | `PUBLIC_SITE_URL` | config | `http://localhost:3000` | staging URL | prod URL | origin check, CSRF |
 | `LOG_LEVEL` | config | `debug` | `info` | `warn` | `platform/obs` |

@@ -17,7 +17,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | M03 | IN PROGRESS — C03-01/C03-02 accepted at G4 2026-12-07; C03-03 implemented 2026-12-19; C03-04 meter/wiring scenes implemented 2026-12-19 | C03-05 catalog/`OP-SIM-01`, then the M03 test and completion reports | C03-05 remains; E-301..E-304 and the frame trace are NOT RUN without a seeded database (KI-2); T03-016 needs Playwright/Android emulation |
 | M04 | IN PROGRESS — C04-01..C04-05 implemented 2026-12-19/20 (5 of 5 chapters; closure evidence and the human gate remain) | M04 test and completion reports, then G5 | `BLK-003` for a production provider; C04-05 unit suite green (42 tests), but I-406/I-408 database rows are BLOCKED without `DATABASE_URL` (KI-2); the hourly-vs-daily quota window needs a human decision (`IMPLEMENTATION-C04-05.md` §8) and the C04-01 stub contract still has 3 failing fixtures |
 | M05 | IN PROGRESS — C05-01..C05-06 implemented 2026-12-20/21 (6 of 6 chapters; closure evidence and the human gate remain) | M05 test and completion reports, then the human gate | `DATABASE_URL` absent, so `0007_careless_mephistopheles` is generated but unapplied and I-501..I-514 are BLOCKED (KI-2); `audit_logs` is absent (F-126), so the `deleteQuestion`, `assessment.publish`, `assessment.close`, `attempt.void` and `retake.grant` audit rows are PARTIAL; M10's `notifyAssessmentPublished` is not built, so `publishAssessment` requires the injected writer; C05-05 projections and U-512/U-513/U-517 are complete locally while I-508/I-512 wait on the disposable branch; C05-06 bank/reuse/distribution and U-514/U-515/U-516 are complete locally while I-513/I-514 wait on the disposable branch; the three M05 specification instances exist |
-| M06 | NOT STARTED | prompt 9 plan after G9 | G9; `BLK-002` for corpus |
+| M06 | IN PROGRESS — C06-01 implemented 2026-12-21 (1 of 3 chapters; C06-02/C06-03 and closure remain) | C06-02 nine-check validators, then C06-03 remedial lifecycle and micro-quiz serving | `DATABASE_URL`/`AUTH_SECRET` absent, so `0008_bitter_black_widow` is generated but unapplied and I-601..I-607/I-611/I-612/I-615/I-616 are BLOCKED (KI-2); C06-01 unit suite green (25 tests); the S-05 trigger is appended manually to the migration; G7 is not raised and M06 tasks remain `OPEN` per plan decision 2 |
 | M07 | NOT STARTED | prompt 9 plan after G9 | G9; `BLK-002`, `BLK-003` |
 | M08 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M09 | NOT STARTED | prompt 9 plan after G9 | G9 |
@@ -339,6 +339,18 @@ PASS with placeholder values (`.next/BUILD_ID` `Dvke9MkuMAr7t-T3uYudB`), `npx pl
 22 matches in 7 files; E-301..E-304 written in `tests/e2e/simulation/simulation-ui.spec.ts`
 and NOT RUN without a seeded database. Report:
 `docs/13-reports/C03-03-SIMULATION-UI-REPORT.md`.
+
+**C06-01 (AI feedback evaluation orchestration and persistence)** — implemented 2026-12-21:
+`platform/db/schema/ai-feedback.ts` adds `remedial_status`, `ai_evaluations`, `remedial_sets` and
+`remedial_items`, with migration `0008_bitter_black_widow.sql` and the manually appended S-05
+student/attempt trigger. `modules/ai-feedback/{ports,policy,selection,fallback,service,index}.ts`
+implements create-or-read `evaluateAttempt`, owning-teacher regeneration capped at revision 4,
+the three-leg evaluation/proposal/notification transaction, the deterministic fallback for quota
+refusal/provider failure/invalid output, and pure `getEvaluationForAttempt`. Unit tests
+`tests/unit/feedback` (25 tests) and `npx eslint` pass; `npx tsc --noEmit` has only pre-existing
+errors outside M06. Integration scenarios in `tests/integration/feedback/evaluation.test.ts` are
+collected and skipped without `DATABASE_URL`/`AUTH_SECRET`; C06-02 validators and C06-03
+lifecycle/serving remain. Report: `docs/10-tasks/milestones/M06/IMPLEMENTATION-C06-01.md`.
 
 ## 4. Next Actions
 

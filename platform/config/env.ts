@@ -31,6 +31,7 @@ export const envSchema = z.object({
   AI_BASE_URL: z.string().url().optional().default("https://api.openai.com/v1"),
   AI_QUOTA_STUDENT_DAILY: z.coerce.number().int().nonnegative().default(10),
   AI_QUOTA_CLASS_DAILY: z.coerce.number().int().nonnegative().default(100),
+  AI_FEEDBACK_MASTERY_THRESHOLD_PERCENT: z.coerce.number().int().min(0).max(100).default(75),
   EXPORT_LIMIT_PER_HOUR: z.coerce.number().int().positive().default(5),
   PUBLIC_SITE_URL: z.url().default('http://localhost:3000'),
   LOG_LEVEL: logLevelSchema.default('info'),

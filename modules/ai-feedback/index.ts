@@ -1,0 +1,70 @@
+/*
+ * `modules/ai-feedback` public entry (`MODULE-MAP.md` §3, M06 C06-01).
+ *
+ * Route-facing operations and the transaction-scoped proposal function are the only write
+ * paths; policy, fallback and selection helpers are exported for pure tests. Internal
+ * normalization helpers stay private to `service.ts`.
+ */
+
+export {
+  evaluateAttempt,
+  getEvaluationForAttempt,
+  proposeRemedialSet,
+  type AttemptEvaluationResult,
+  type EvaluateAttemptInput,
+  type ProposeRemedialSetInput,
+  type ProposeRemedialSetResult,
+  type RemedialProposalItems,
+  type StoredEvaluation,
+} from './service';
+
+export {
+  buildFallbackEvaluation,
+  FALLBACK_NOTICE,
+  type FallbackEvaluation,
+} from './fallback';
+
+export {
+  MASTERY_THRESHOLD_PERCENT,
+  REVISION_MAX,
+  REGENERATION_MAX,
+  REMEDIAL_ITEM_MIN,
+  REMEDIAL_ITEM_MAX,
+  deriveWeakTopics,
+  weakestTopic,
+  canRegenerate,
+  nextRevision,
+  canViewEvaluation,
+  canRegenerateEvaluation,
+  type FeedbackActor,
+  type EvaluationAccessTarget,
+  type TopicOutcome,
+} from './policy';
+
+export { selectRemedialItems } from './selection';
+
+export type {
+  AssessmentPort,
+  AiCorePort,
+  LearningPort,
+  NotificationsPort,
+  AuditPort,
+  FeedbackDeps,
+  FeedbackTransaction,
+  FeedbackAttempt,
+  FeedbackAttemptStatus,
+  AttemptResultFigures,
+  ItemOutcome,
+  TopicBankQuestion,
+  TopicTargets,
+  MisconceptionRow,
+  Recommendation,
+  RecommendationKind,
+  RemedialOffer,
+  FeedbackPayload,
+  FeedbackEvaluationInput,
+  FeedbackOutcome,
+  FeedbackQuotaDecision,
+  GenerateFeedbackInput,
+  GeneratedFeedback,
+} from './ports';

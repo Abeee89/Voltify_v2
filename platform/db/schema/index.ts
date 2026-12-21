@@ -772,3 +772,15 @@ export type {
   StudentAnswer,
   NewStudentAnswer,
 } from './assessment-attempts';
+
+// --- ai_evaluations, remedial_sets and remedial_items (DATA-DICTIONARY.md §7; C06-01) ---
+
+export { aiEvaluations, remedialSets, remedialItems, remedialStatus } from './ai-feedback';
+export type {
+  AiEvaluation,
+  NewAiEvaluation,
+  RemedialSet,
+  NewRemedialSet,
+  RemedialItem,
+  NewRemedialItem,
+} from './ai-feedback';
