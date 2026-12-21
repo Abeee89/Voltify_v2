@@ -6,7 +6,7 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C05-05] - [Review before and after closure, answer-key projection].
+Implement [C05-06] - [Question bank filters/reuse and per-item distribution].
 
 
 
