@@ -266,7 +266,10 @@ export interface TutorDepsOptions {
   readonly deltas?: readonly string[];
   /** Stops the provider after it emitted this many deltas, leaving the stream open to abort. */
   readonly hangAfterDeltas?: boolean;
+  /** Returns the page with no section text, so a retrieval-empty turn has nothing to ground on. */
+  readonly pageWithoutSections?: boolean;
 }
+
 
 /**
  * The four ports over the fixture rows. `LearningPort` answers the published module of an enrolled
@@ -322,10 +325,12 @@ export function makeTutorDeps(db: Db, fixture: TutorFixture, options: TutorDepsO
           moduleId: row.id,
           title: row.title,
           objectives: ['Menjelaskan hubungan tegangan, arus dan hambatan'],
-          sections: sections.map((section) => ({
-            headingPath: section.heading,
-            text: section.body,
-          })),
+          sections: options.pageWithoutSections
+            ? []
+            : sections.map((section) => ({
+                headingPath: section.heading,
+                text: section.body,
+              })),
           simulationLinked: link !== undefined,
         },
       };

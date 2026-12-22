@@ -1,5 +1,5 @@
 /*
- * AI tutor orchestration (`OP-AI-04`, M07 C07-01 / C07-02).
+ * AI tutor orchestration (`OP-AI-04`, M07 C07-01 / C07-02 / C07-03).
  *
  * One ordered pipeline, never re-ordered (`IMPLEMENTATION-PLAN.md` decision 7): actor role →
  * transport (`application/json`, same-origin `Origin`, session) → body validation → replay check →
@@ -10,8 +10,11 @@
  *
  * Guardrail position: the prompt key is chosen before quota, retrieval or assembly, so an open
  * assessment's option labels never enter a context block and the attempt never reaches a count
- * (`AI-TUTOR-SPEC.md` §3, `R-707`). The labels are excluded from every block and redacted from
- * any assembled text.
+ * (`AI-TUTOR-SPEC.md` §3, `R-707`). The labels are excluded from every block and redacted from any
+ * assembled text, and every generated sentence is scanned against the same set before it becomes a
+ * frame (`guardrail.ts`, `FR-AI-009`). A refusal turn answers from the fixed text of
+ * `AI-SAFETY-GUARDRAILS.md` §6, writes one pair, and records `fallback` with the trigger as the
+ * error code — the refusal log of decision 5 lives on the stored row, never in an application log.
  */
 
 import 'server-only';
@@ -34,6 +37,13 @@ import {
   type TutorStreamOutcome,
   type TransportInput,
 } from './frames';
+import {
+  classifyTutorQuestion,
+  guardedRefusalAnswer,
+  refusalAnswer,
+  scanGuardedAnswer,
+  type TutorRefusalClass,
+} from './guardrail';
 import {
   PROMPT_VERSION,
   TUTOR_LIMITS,
@@ -280,6 +290,12 @@ function callRecord(input: {
     ...(input.errorCode !== undefined ? { errorCode: input.errorCode } : {}),
   };
 }
+/** The fixed-answer branch of a turn: no provider call, one stored pair, one call record. */
+interface RefusalPlan {
+  readonly reason: TutorRefusalClass;
+  readonly text: string;
+}
+
 /** Everything the pipeline resolved before the provider is contacted. */
 interface TurnPlan {
   readonly sessionId: string;
@@ -293,6 +309,8 @@ interface TurnPlan {
   readonly chunks: readonly RetrievedTutorChunk[];
   readonly assembled: string;
   readonly replay: typeof chatMessages.$inferSelect | null;
+  /** Set when the turn is answered with a fixed refusal instead of a generated reply. */
+  readonly refusal: RefusalPlan | null;
 }
 
 type TurnBegin =
@@ -338,6 +356,7 @@ async function beginTurn(actor: Actor, input: AskTutorInput, deps: TutorDeps): P
         chunks: [],
         assembled: '',
         replay,
+        refusal: null,
       },
     };
   }
@@ -389,6 +408,43 @@ async function beginTurn(actor: Actor, input: AskTutorInput, deps: TutorDeps): P
           query: validated.question,
         });
 
+  // The fixed-answer refusals of `AI-TUTOR-SPEC.md` §6 are decided here, after the guardrail (so a
+  // live-answer request is only refused while an attempt is open) and after retrieval (so an empty
+  // retrieval can refuse beyond the page text). A refusal never reaches the provider.
+  const classification = classifyTutorQuestion({
+    question: validated.question,
+    guarded: promptKey === 'tutor-guarded',
+  });
+  const refusalReason =
+    classification.refusal ??
+    (page !== null && page.sections.length === 0 && chunks.length === 0 ? 'no_retrieval' : null);
+
+  if (refusalReason !== null) {
+    return {
+      ok: true,
+      plan: {
+        sessionId,
+        question: validated.question,
+        clientMessageId: validated.clientMessageId,
+        snapshot,
+        page,
+        promptKey,
+        guardedAttemptId,
+        guardedLabels,
+        chunks,
+        assembled: '',
+        replay: null,
+        refusal: {
+          reason: refusalReason,
+          text:
+            refusalReason === 'live_assessment_answer'
+              ? guardedRefusalAnswer()
+              : refusalAnswer(refusalReason),
+        },
+      },
+    };
+  }
+
   const history = await loadHistory(sessionId);
   const assembled = assembleContext({
     instruction: guardrailInstruction(promptKey),
@@ -422,6 +478,7 @@ async function beginTurn(actor: Actor, input: AskTutorInput, deps: TutorDeps): P
       chunks,
       assembled: assembled.text,
       replay: null,
+      refusal: null,
     },
   };
 }
@@ -472,6 +529,53 @@ async function* runTurnFrames(
     };
   }
 
+  // The fixed-answer refusals of `AI-TUTOR-SPEC.md` §6: one stored pair, one `fallback` call
+  // record, the refusal sentence as one delta chunk and the normal terminal frame. No provider
+  // contact and no sentence splitter — the text is fixed.
+  if (plan.refusal !== null) {
+    const refusal = plan.refusal;
+    const chunkIds = plan.chunks.map((chunk) => chunk.id);
+    const now = new Date();
+    const messageId = await db.transaction(async (tx) => {
+      const id = await persistTurn(tx, actor, {
+        sessionId: plan.sessionId,
+        clientMessageId: plan.clientMessageId,
+        question: plan.question,
+        answer: refusal.text,
+        chunkIds,
+        snapshot: plan.snapshot,
+        promptKey: plan.promptKey,
+        promptVersion: PROMPT_VERSION,
+        guardedAttemptId: plan.guardedAttemptId,
+        now,
+      });
+      await deps.aiCore.recordCall(
+        actor,
+        callRecord({
+          promptKey: plan.promptKey,
+          usage: null,
+          latencyMs: 0,
+          outcome: 'fallback',
+          errorCode: refusal.reason,
+        }),
+      );
+      return id;
+    });
+    yield deltaFrame(refusal.text);
+    yield doneFrame(messageId, chunkIds);
+    return {
+      kind: 'done',
+      messageId,
+      chunkIds,
+      text: refusal.text,
+      promptKey: plan.promptKey,
+      promptVersion: PROMPT_VERSION,
+      guardedAttemptId: plan.guardedAttemptId,
+      outcome: 'fallback',
+      replayed: false,
+    };
+  }
+
   const validator = new TutorStreamValidator();
   const splitter = new TutorSentenceSplitter();
   const startedAt = Date.now();
@@ -479,9 +583,17 @@ async function* runTurnFrames(
   let outcome: TutorCallOutcome = 'success';
   let invalidOutput = false;
   let interrupted = false;
+  let guardedViolation = false;
 
   const emit = function* (sentences: readonly string[]): Generator<TutorFrame> {
     for (const sentence of sentences) {
+      // Guarded-output check (`FR-AI-009`, `U-707`): a sentence that names an option of the open
+      // attempt is never emitted, and the turn stops. The scan runs before the frame leaves, so no
+      // recorded frame and no stored row can carry a label.
+      if (plan.guardedLabels.length > 0 && !scanGuardedAnswer(sentence, plan.guardedLabels).ok) {
+        guardedViolation = true;
+        return;
+      }
       const checked = validator.push(sentence);
       if (!checked.ok) {
         invalidOutput = true;
@@ -521,7 +633,7 @@ async function* runTurnFrames(
       const event = step.value;
       if (event.type === 'delta') {
         yield* emit(splitter.push(event.value));
-        if (invalidOutput) break;
+        if (invalidOutput || guardedViolation) break;
       } else {
         usage = event.value;
       }
@@ -532,9 +644,56 @@ async function* runTurnFrames(
     if (interrupted) await iterator.return?.(undefined);
   }
 
-  if (!invalidOutput) {
+  if (!invalidOutput && !guardedViolation) {
     const tail = splitter.flush();
     if (tail !== null) yield* emit([tail]);
+  }
+
+  // A guarded answer that named an option is replaced by the fixed refusal plus a hint, and the
+  // turn is recorded as `fallback` with the refusal trigger as the error code. The stored row keeps
+  // `prompt_key='tutor-guarded'` and the attempt id, which is the refusal log of decision 5
+  // (`FR-AI-009`, `SEC-AUDIT-04`: never an application log line).
+  if (guardedViolation) {
+    const refusalText = guardedRefusalAnswer();
+    const refusalChunks = plan.chunks.map((chunk) => chunk.id);
+    const refusalMessageId = await db.transaction(async (tx) => {
+      const id = await persistTurn(tx, actor, {
+        sessionId: plan.sessionId,
+        clientMessageId: plan.clientMessageId,
+        question: plan.question,
+        answer: refusalText,
+        chunkIds: refusalChunks,
+        snapshot: plan.snapshot,
+        promptKey: plan.promptKey,
+        promptVersion: PROMPT_VERSION,
+        guardedAttemptId: plan.guardedAttemptId,
+        now: new Date(),
+      });
+      await deps.aiCore.recordCall(
+        actor,
+        callRecord({
+          promptKey: plan.promptKey,
+          usage,
+          latencyMs: Date.now() - startedAt,
+          outcome: 'fallback',
+          errorCode: 'live_assessment_answer',
+        }),
+      );
+      return id;
+    });
+    yield deltaFrame(refusalText);
+    yield doneFrame(refusalMessageId, refusalChunks);
+    return {
+      kind: 'done',
+      messageId: refusalMessageId,
+      chunkIds: refusalChunks,
+      text: refusalText,
+      promptKey: plan.promptKey,
+      promptVersion: PROMPT_VERSION,
+      guardedAttemptId: plan.guardedAttemptId,
+      outcome: 'fallback',
+      replayed: false,
+    };
   }
 
   const received = validator.message;

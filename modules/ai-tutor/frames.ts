@@ -61,7 +61,7 @@ export type TutorStreamOutcome =
       readonly promptKey: string;
       readonly promptVersion: number;
       readonly guardedAttemptId: string | null;
-      readonly outcome: 'success' | 'invalid_output' | 'provider_error';
+      readonly outcome: 'success' | 'invalid_output' | 'provider_error' | 'fallback';
       readonly replayed: boolean;
     }
   | {

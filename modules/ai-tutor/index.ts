@@ -1,12 +1,13 @@
 /*
- * `modules/ai-tutor` public entry (`MODULE-MAP.md` §3, M07 C07-01 / C07-02).
+ * `modules/ai-tutor` public entry (`MODULE-MAP.md` §3, M07 C07-01 / C07-02 / C07-03).
  *
  * The contract functions are `askTutor`, `getConversation` and `appendMessage`; `streamTutor`
  * plus the `frames.ts` surface (`checkTransport`, frame builders, `encodeFrame`,
- * `TutorSentenceSplitter`) is the streaming contract of C07-02; the panel read surface is
- * `getTutorPanelState` (C07-04) and `acceptSnapshot` is the only path from a client simulation
- * payload to a stored snapshot. Policy, context and port helpers are exported so the pure unit
- * suites can exercise them without a seam.
+ * `TutorSentenceSplitter`) is the streaming contract of C07-02; the `guardrail.ts` surface
+ * (`scanGuardedAnswer`, `classifyTutorQuestion`, the fixed refusal text) is the assessment
+ * guardrail of C07-03; the panel read surface is `getTutorPanelState` (C07-04) and
+ * `acceptSnapshot` is the only path from a client simulation payload to a stored snapshot. Policy,
+ * context and port helpers are exported so the pure unit suites can exercise them without a seam.
  *
  * The barrel carries no `server-only` marker: `service.ts` carries it, so a client component that
  * imports an operation still fails the build, while a form that only needs the caps imports the
@@ -52,6 +53,17 @@ export {
   type UnavailableFrame,
 } from './frames';
 
+export {
+  GUARDED_HINT,
+  GUARDED_REFUSAL,
+  classifyTutorQuestion,
+  guardedRefusalAnswer,
+  refusalAnswer,
+  scanGuardedAnswer,
+  type GuardedScan,
+  type QuestionClassification,
+  type TutorRefusalClass,
+} from './guardrail';
 export {
   CONTEXT_CAPS,
   PROMPT_KEYS,
