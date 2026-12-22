@@ -6,7 +6,7 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C07-01] - [Tutor service, context assembly and conversation persistence].
+Implement [C07-02] - [Streaming contract and transport guards].
 
 
 
