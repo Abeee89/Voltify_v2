@@ -64,6 +64,13 @@
       "when": 1797833184405,
       "tag": "0008_bitter_black_widow",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797875020004,
+      "tag": "0009_low_lethal_legion",
+      "breakpoints": true
     }
   ]
 }

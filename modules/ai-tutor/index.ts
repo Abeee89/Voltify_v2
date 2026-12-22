@@ -1,0 +1,89 @@
+/*
+ * `modules/ai-tutor` public entry (`MODULE-MAP.md` §3, M07 C07-01).
+ *
+ * The three contract functions are `askTutor`, `getConversation` and `appendMessage`; the panel
+ * read surface is `getTutorPanelState` (C07-04), the stream frames are C07-02 and `acceptSnapshot`
+ * is the only path from a client simulation payload to a stored snapshot. Policy, context and port
+ * helpers are exported so the pure unit suites can exercise them without a seam.
+ *
+ * The barrel carries no `server-only` marker: `service.ts` carries it, so a client component that
+ * imports an operation still fails the build, while a form that only needs the caps imports the
+ * pure policy module directly.
+ */
+
+export {
+  appendMessage,
+  askTutor,
+  currentMode,
+  getConversation,
+  listSessionMessages,
+  type AppendMessageInput,
+  type AskTutorInput,
+  type StoredTurn,
+  type TutorConversation,
+  type TutorRefusalResult,
+  type TutorTurnResult,
+} from './service';
+
+export {
+  CONTEXT_CAPS,
+  PROMPT_KEYS,
+  PROMPT_VERSION,
+  TUTOR_LIMITS,
+  TUTOR_REFUSAL_REASONS,
+  TUTOR_REFUSAL_STRINGS,
+  deriveSuggestions,
+  isUuid,
+  promptKeyFor,
+  sanitizeQuestion,
+  tutorModeFor,
+  tutorRefusal,
+  validateTutorQuestion,
+  type PromptKey,
+  type QuestionRejection,
+  type QuestionValidation,
+  type TutorMode,
+  type TutorRefusalReason,
+} from './policy';
+
+export {
+  BLOCK_ORDER,
+  REDACTED_LABEL,
+  assembleContext,
+  capTokens,
+  redactLabels,
+  windowHistory,
+  type AssembledContext,
+  type AssemblyInput,
+  type BlockName,
+  type ContextBlock,
+  type HistoryTurn,
+  type PageBlockInput,
+} from './context';
+
+export {
+  SNAPSHOT_LIMITS,
+  SIMULATION_KEY_VOCABULARY,
+  acceptSnapshot,
+  type SnapshotAcceptance,
+  type SnapshotRejection,
+} from './snapshot';
+
+export type {
+  AiCorePort,
+  AssessmentPort,
+  LearningPort,
+  OpenAttempt,
+  PageContext,
+  PageContextResult,
+  ProgressPort,
+  QuotaDecision,
+  RecordTutorCallInput,
+  RetrievedTutorChunk,
+  TutorCallOutcome,
+  TutorDeps,
+  TutorProviderEvent,
+  TutorTransaction,
+  TutorUsage,
+  WeakTopic,
+} from './ports';

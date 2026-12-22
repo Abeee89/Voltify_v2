@@ -18,7 +18,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | M04 | IN PROGRESS — C04-01..C04-05 implemented 2026-12-19/20 (5 of 5 chapters; closure evidence and the human gate remain) | M04 test and completion reports, then G5 | `BLK-003` for a production provider; C04-05 unit suite green (42 tests), but I-406/I-408 database rows are BLOCKED without `DATABASE_URL` (KI-2); the hourly-vs-daily quota window needs a human decision (`IMPLEMENTATION-C04-05.md` §8) and the C04-01 stub contract still has 3 failing fixtures |
 | M05 | IN PROGRESS — C05-01..C05-06 implemented 2026-12-20/21 (6 of 6 chapters; closure evidence and the human gate remain) | M05 test and completion reports, then the human gate | `DATABASE_URL` absent, so `0007_careless_mephistopheles` is generated but unapplied and I-501..I-514 are BLOCKED (KI-2); `audit_logs` is absent (F-126), so the `deleteQuestion`, `assessment.publish`, `assessment.close`, `attempt.void` and `retake.grant` audit rows are PARTIAL; M10's `notifyAssessmentPublished` is not built, so `publishAssessment` requires the injected writer; C05-05 projections and U-512/U-513/U-517 are complete locally while I-508/I-512 wait on the disposable branch; C05-06 bank/reuse/distribution and U-514/U-515/U-516 are complete locally while I-513/I-514 wait on the disposable branch; the three M05 specification instances exist |
 | M06 | IN PROGRESS — C06-01..C06-03 implemented 2026-12-21 (3 of 3 chapters; the documentation half, closure evidence and the human gate remain) | M06 documentation pass (plan step 9: the two FEATURE-SPEC instances and the listed contract rows, including the two new `AssessmentPort` reads), then the integration suite on a disposable Neon branch and the closure report/G7 | `DATABASE_URL`/`AUTH_SECRET` absent, so `0008_bitter_black_widow` is generated but unapplied and I-601..I-616 (including the new I-608/I-609/I-610/I-613/I-614) are BLOCKED (KI-2); `tests/unit/feedback` green (5 files, 70 tests) with U-607 added by C06-03; `AssessmentPort` gained `getRemedialSetForActor` and `getRemedialQuizItems` (contract delta to document in `MODULE-MAP.md` §3); `audit_logs` absent (F-126), so the `remedial.decide` audit leg is injected through `AuditPort` and a missing port refuses with `INTERNAL`; the S-05 trigger is appended manually to the migration; G7 is not raised and M06 tasks remain `OPEN` per plan decision 2 |
-| M07 | NOT STARTED | prompt 9 plan after G9 | G9; `BLK-002`, `BLK-003` |
+| M07 | IN PROGRESS — C07-01 implemented 2026-12-22 (1 of 4 chapters); C07-02, C07-03, C07-04 remain | C07-02 streaming contract and transport guards, then C07-03 and C07-04, then the documentation half and the closure report/G8 | `DATABASE_URL`/`AUTH_SECRET` absent, so `0009_low_lethal_legion` is generated but unapplied and I-701..I-715 are BLOCKED (KI-2); `tests/unit/tutor` green (3 files, 41 tests) covering U-701, U-704, U-705, U-706, U-710, U-711; M08's `ProgressPort` is a fake, so `FR-AI-008`'s weak-topic leg is PARTIAL with owner M08 (decision 15); `E-701..E-703` are DEFERRED with the M00 scaffold (decision 14); no other module's adapter exists yet — the four ports are injected |
 | M08 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M09 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M10 | NOT STARTED | prompt 9 plan after G9 | G9 |
@@ -384,6 +384,19 @@ only pre-existing errors outside M06, `npm run db:generate` reports no schema ch
 BLOCKED without `DATABASE_URL`/`AUTH_SECRET`. Report:
 `docs/10-tasks/milestones/M06/IMPLEMENTATION-C06-03.md`.
 
+**C07-01 (Tutor service, context assembly and conversation persistence)** — implemented
+2026-12-22: `platform/db/schema/ai-tutor.ts` declares `chat_role`, `chat_sessions` and
+`chat_messages` with the two uniques, four foreign keys, three checks and two indexes of
+`IMPLEMENTATION-PLAN.md` §5 step 1, and the generated migration is `0009_low_lethal_legion`.
+`modules/ai-tutor/{ports,policy,snapshot,context,service,index}.ts` carries the four injected
+ports, the prompt-key policy, `acceptSnapshot`, the fixed five-block assembly with its caps and
+drop order, and `askTutor`/`getConversation`/`appendMessage` with session resolution, replay and
+resume. `tests/unit/tutor` (validation, context, session) is 41 tests PASS; `tests/integration/
+tutor/{schema,turn,session}.test.ts` (I-701, I-702, I-703, I-704, I-709, I-710, I-714, I-715) is
+written and BLOCKED without `DATABASE_URL`/`AUTH_SECRET`. `npx tsc --noEmit` has only
+pre-existing errors outside M07, `npx eslint` exit 0, `npm run db:generate` reports no drift.
+Report: `docs/10-tasks/milestones/M07/IMPLEMENTATION-C07-01.md`.
+
 ## 4. Next Actions
 
 1. Close M01: write the milestone test and completion reports from the green evidence of
@@ -419,4 +432,4 @@ BLOCKED without `DATABASE_URL`/`AUTH_SECRET`. Report:
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-21
+Last Updated: 2026-12-22

@@ -784,3 +784,13 @@ export type {
   RemedialItem,
   NewRemedialItem,
 } from './ai-feedback';
+
+// --- chat_sessions and chat_messages (DATA-DICTIONARY.md §7; M07 C07-01) -----
+
+export { chatSessions, chatMessages, chatRole } from './ai-tutor';
+export type {
+  ChatSession,
+  NewChatSession,
+  ChatMessage,
+  NewChatMessage,
+} from './ai-tutor';
