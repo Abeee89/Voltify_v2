@@ -1,5 +1,5 @@
 /*
- * `modules/ai-tutor` public entry (`MODULE-MAP.md` §3, M07 C07-01 / C07-02 / C07-03).
+ * `modules/ai-tutor` public entry (`MODULE-MAP.md` §3, M07 C07-01 / C07-02 / C07-03 / C07-04).
  *
  * The contract functions are `askTutor`, `getConversation` and `appendMessage`; `streamTutor`
  * plus the `frames.ts` surface (`checkTransport`, frame builders, `encodeFrame`,
@@ -19,6 +19,7 @@ export {
   askTutor,
   currentMode,
   getConversation,
+  getTutorPanelState,
   listSessionMessages,
   streamTutor,
   type AppendMessageInput,
@@ -26,6 +27,8 @@ export {
   type StoredTurn,
   type StreamTutorInput,
   type TutorConversation,
+  type TutorPanelQuota,
+  type TutorPanelState,
   type TutorRefusalResult,
   type TutorTurnResult,
 } from './service';

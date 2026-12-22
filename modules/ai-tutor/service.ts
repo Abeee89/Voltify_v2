@@ -47,9 +47,12 @@ import {
 import {
   PROMPT_VERSION,
   TUTOR_LIMITS,
+  deriveSuggestions,
   promptKeyFor,
+  tutorModeFor,
   validateTutorQuestion,
   type PromptKey,
+  type TutorMode,
 } from './policy';
 import { acceptSnapshot } from './snapshot';
 import { sanitizeGeneratedText } from '@/platform/ai/sanitizer';
@@ -920,13 +923,85 @@ export async function appendMessage(
   return toStoredTurn(row);
 }
 
+export interface TutorPanelQuota {
+  /** Requests left in the current window; `0` when the quota is exhausted. */
+  readonly remaining: number;
+  /** ISO-8601 UTC instant at which the window resets. */
+  readonly resetAt: string;
+}
+
+/** What the tutor panel renders (`IMPLEMENTATION-PLAN.md` decision 14, C07-04). */
+export interface TutorPanelState {
+  readonly mode: TutorMode;
+  readonly turns: readonly StoredTurn[];
+  readonly snapshot: SimulationSnapshot | null;
+  readonly suggestions: readonly string[];
+  readonly quota: TutorPanelQuota | null;
+}
+
+function latestSnapshot(turns: readonly StoredTurn[]): SimulationSnapshot | null {
+  for (let index = turns.length - 1; index >= 0; index -= 1) {
+    const snapshot = turns[index]?.simulationSnapshot ?? null;
+    if (snapshot !== null) return snapshot;
+  }
+  return null;
+}
+
+/**
+ * The panel read contract of decision 14: `mode` from the same guardrail call the pipeline uses,
+ * `turns` from the same last-six read as `getConversation`, `snapshot` from the newest turn in that
+ * window that carried one, and deterministic suggestions (at most three, never generated) only for
+ * an empty conversation with a page context.
+ *
+ * `quota` is `null`: the only quota member of the frozen `AiCorePort` is `checkQuota`, an admission
+ * guard that reserves one request on every admitted call and writes a `quota_blocked` call row on
+ * refusal. A page load must not spend the student's budget, so the read reports nothing to report
+ * (plan §5 step 8) and the panel learns of an exhausted quota from the stream's `RATE_LIMITED`
+ * frame.
+ */
+export async function getTutorPanelState(
+  actor: Actor,
+  input: { readonly moduleId?: string } = {},
+  deps: TutorDeps,
+): Promise<TutorPanelState> {
+  if (!isStudent(actor)) throw new AppError('FORBIDDEN');
+  if (input.moduleId !== undefined && !UUID_PATTERN.test(input.moduleId)) {
+    throw new AppError('VALIDATION_FAILED', { fields: { module_id: 'module_id_invalid' } });
+  }
+
+  const conversation = await getConversation(actor);
+  const { mode } = await currentMode(actor, deps);
+  // A module identifier names the page the panel was opened on, so the page scope is checked even
+  // on a non-empty conversation: a foreign or draft module is `FORBIDDEN`/`NOT_FOUND` either way.
+  const page =
+    input.moduleId === undefined
+      ? null
+      : pageOrThrow(await deps.learning.getPageContext(actor, { moduleId: input.moduleId }));
+  const suggestions =
+    page !== null && conversation.turns.length === 0
+      ? deriveSuggestions({
+          title: page.title,
+          objectives: page.objectives,
+          sections: page.sections,
+        })
+      : [];
+
+  return {
+    mode,
+    turns: conversation.turns,
+    snapshot: latestSnapshot(conversation.turns),
+    suggestions,
+    quota: null,
+  };
+}
+
 /** The panel's `mode` from the same guardrail call the pipeline uses (decision 14, C07-04 half). */
 export async function currentMode(
   actor: Actor,
   deps: TutorDeps,
-): Promise<{ mode: 'socratic' | 'guarded'; attemptId: string | null }> {
+): Promise<{ mode: TutorMode; attemptId: string | null }> {
   const open = await openAttemptOf(actor, deps);
-  return { mode: open === null ? 'socratic' : 'guarded', attemptId: open?.attemptId ?? null };
+  return { mode: tutorModeFor(open?.attemptId ?? null), attemptId: open?.attemptId ?? null };
 }
 
 /** Ascending read helper kept for the session tests: the stored rows of one session, oldest first. */
