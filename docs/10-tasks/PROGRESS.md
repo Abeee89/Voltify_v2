@@ -18,7 +18,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | M04 | IN PROGRESS — C04-01..C04-05 implemented 2026-12-19/20 (5 of 5 chapters; closure evidence and the human gate remain) | M04 test and completion reports, then G5 | `BLK-003` for a production provider; C04-05 unit suite green (42 tests), but I-406/I-408 database rows are BLOCKED without `DATABASE_URL` (KI-2); the hourly-vs-daily quota window needs a human decision (`IMPLEMENTATION-C04-05.md` §8) and the C04-01 stub contract still has 3 failing fixtures |
 | M05 | IN PROGRESS — C05-01..C05-06 implemented 2026-12-20/21 (6 of 6 chapters; closure evidence and the human gate remain) | M05 test and completion reports, then the human gate | `DATABASE_URL` absent, so `0007_careless_mephistopheles` is generated but unapplied and I-501..I-514 are BLOCKED (KI-2); `audit_logs` is absent (F-126), so the `deleteQuestion`, `assessment.publish`, `assessment.close`, `attempt.void` and `retake.grant` audit rows are PARTIAL; M10's `notifyAssessmentPublished` is not built, so `publishAssessment` requires the injected writer; C05-05 projections and U-512/U-513/U-517 are complete locally while I-508/I-512 wait on the disposable branch; C05-06 bank/reuse/distribution and U-514/U-515/U-516 are complete locally while I-513/I-514 wait on the disposable branch; the three M05 specification instances exist |
 | M06 | IN PROGRESS — C06-01..C06-03 implemented 2026-12-21 (3 of 3 chapters; the documentation half, closure evidence and the human gate remain) | M06 documentation pass (plan step 9: the two FEATURE-SPEC instances and the listed contract rows, including the two new `AssessmentPort` reads), then the integration suite on a disposable Neon branch and the closure report/G7 | `DATABASE_URL`/`AUTH_SECRET` absent, so `0008_bitter_black_widow` is generated but unapplied and I-601..I-616 (including the new I-608/I-609/I-610/I-613/I-614) are BLOCKED (KI-2); `tests/unit/feedback` green (5 files, 70 tests) with U-607 added by C06-03; `AssessmentPort` gained `getRemedialSetForActor` and `getRemedialQuizItems` (contract delta to document in `MODULE-MAP.md` §3); `audit_logs` absent (F-126), so the `remedial.decide` audit leg is injected through `AuditPort` and a missing port refuses with `INTERNAL`; the S-05 trigger is appended manually to the migration; G7 is not raised and M06 tasks remain `OPEN` per plan decision 2 |
-| M07 | IN PROGRESS — C07-01, C07-02 and C07-03 implemented 2026-12-22 (3 of 4 chapters); C07-04 remains | C07-04 panel read surface (`getTutorPanelState`, deterministic suggestions, panel spec), then the documentation half and the closure report/G8 | `DATABASE_URL`/`AUTH_SECRET` absent, so `0009_low_lethal_legion` is generated but unapplied and I-701..I-716 are BLOCKED (KI-2); `tests/unit/tutor` green (5 files, 64 tests) covering U-701, U-702, U-703, U-704, U-705, U-706, U-707, U-708, U-709, U-710, U-711; the refusal classifier is deterministic keyword matching, so an unusual paraphrase reaches the provider and is bounded by the guarded scan instead; M08's `ProgressPort` is a fake, so `FR-AI-008`'s weak-topic leg is PARTIAL with owner M08 (decision 15); `E-701..E-703` are DEFERRED with the M00 scaffold (decision 14); no other module's adapter exists yet — the four ports are injected |
+| M07 | IN PROGRESS — C07-01..C07-04 implemented 2026-12-22 (4 of 4 chapters; the documentation half, closure evidence and the human gate remain) | M07 closure preparation: apply `0009_low_lethal_legion` and run the §7 suite on a disposable Neon branch, write `docs/13-reports/M07-TEST-REPORT.md`, then raise `G8` for the human | `DATABASE_URL`/`AUTH_SECRET` absent, so `0009_low_lethal_legion` is generated but unapplied and I-701..I-716 are BLOCKED (KI-2); `tests/unit/tutor` green (6 files, 73 tests) covering U-701..U-712; the refusal classifier is deterministic keyword matching, so an unusual paraphrase reaches the provider and is bounded by the guarded scan instead; M08's `ProgressPort` is a fake, so `FR-AI-008`'s weak-topic leg is PARTIAL with owner M08 (decision 15); `E-701..E-703`, `CMP-53..CMP-57`, the `/api/v1/tutor/stream` route file and the `RD-AI-03` page are DEFERRED with the M00 scaffold (decision 14); the panel read reports `quota: null` because the frozen `AiCorePort` has no quota reader; no other module's adapter exists yet — the four ports are injected |
 | M08 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M09 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M10 | NOT STARTED | prompt 9 plan after G9 | G9 |
@@ -427,6 +427,24 @@ and the trigger as `errorCode`. `tests/unit/tutor` is 64 tests PASS (guardrail: 
 U-709); `tests/integration/tutor/guardrail.test.ts` (I-705, I-706, I-716) is written and BLOCKED
 without `DATABASE_URL`/`AUTH_SECRET`. `npx tsc --noEmit` has only pre-existing errors outside M07,
 `npx eslint` exit 0. Report: `docs/10-tasks/milestones/M07/IMPLEMENTATION-C07-03.md`.
+
+**C07-04 (Panel contract and deferred UI)** — implemented 2026-12-22:
+`modules/ai-tutor/service.ts` adds `getTutorPanelState(actor, { moduleId? }, deps)` returning
+`{ mode, turns, snapshot, suggestions, quota }` (decision 14): `mode` from `currentMode` (the same
+`getOpenAttempt` call the pipeline uses), `turns` from the same last-six read as `getConversation`,
+`snapshot` the newest turn in that window that carried one, `suggestions` from
+`deriveSuggestions` of `LearningPort.getPageContext` only while the conversation is empty, and
+`quota: null` because the only quota port member is the admission guard `checkQuota` and a page
+load must not spend the budget. `index.ts` exports `getTutorPanelState`, `TutorPanelState` and
+`TutorPanelQuota`. `tests/unit/tutor/panel.test.ts` adds 9 tests (U-712); `tests/unit/tutor` is
+73 tests PASS; I-715 in `tests/integration/tutor/turn.test.ts` also asserts the panel snapshot.
+`docs/09-specifications/AI-TUTOR-PANEL-SPEC.md` is written (states, `CMP-53..CMP-57`, one live
+region, deferred surfaces) and the plan §9 contract rows are applied to `DATA-DICTIONARY.md`,
+`DATABASE-CONSTRAINTS.md`, `API-SPEC.md`, `API-ENDPOINT-MAP.md` (read surfaces 13 → 14),
+`AUTH-RBAC.md`, `MODULE-MAP.md`, `SITEMAP.md`, `AI-TUTOR-SPEC.md` and `TEST-PLAN.md`.
+`E-701..E-703`, `CMP-53..CMP-57`, the route file and `RD-AI-03` stay `DEFERRED` (owner Research
+Student, 2026-12-08). `npx tsc --noEmit` has only pre-existing errors outside M07, `npx eslint`
+exit 0. Report: `docs/10-tasks/milestones/M07/IMPLEMENTATION-C07-04.md`.
 
 
 ## 4. Next Actions

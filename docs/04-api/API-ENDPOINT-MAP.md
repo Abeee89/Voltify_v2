@@ -22,10 +22,10 @@ predicates), `API-VERSIONING.md` (the versioned HTTP surface and the operational
 | Notification operations | `OP-NOTIF-01`, `OP-NOTIF-02` | 2 |
 | Engagement operations | `OP-EXTRA-01` … `OP-EXTRA-03` | 3 |
 | Administrative operations | `OP-ADMIN-01` … `OP-ADMIN-07` | 7 |
-| Server-rendered read surfaces | `RD-*` | 13 |
+| Server-rendered read surfaces | `RD-*` | 14 |
 | Unindexed operational probe | `GET /api/v1/health` | 1 |
 
-Fifty operations plus thirteen read surfaces make sixty-three indexed entries. The probe is
+Fifty operations plus fourteen read surfaces make sixty-four indexed entries. The probe is
 documented in `API-VERSIONING.md` §1 and appears in no group here, because it implements no
 requirement and carries no operation identifier.
 
@@ -99,6 +99,7 @@ which is the write-action bucket of `API-SPEC.md` §12.
 | RD-ASSESS-03 | Read surface | page | `/guru/asesmen/<id>` | teacher (owner) | — | — |
 | RD-ASSESS-04 | Read surface | page | `/siswa/umpan-balik/<attemptId>` | student (own attempt) | — | — |
 | RD-AI-01 | Read surface | page | `/guru/peta` | teacher (owner) | — | — |
+| RD-AI-03 | Read surface | page | Student layouts (tutor panel) | student (own conversation) | — | — |
 | RD-ADMIN-01 | Read surface | page | `/admin/pengguna`, `/admin/data-master`, `/admin/kurikulum`, `/admin/ai` | admin | — | — |
 | RD-NOTIF-01 | Read surface | page | Student and teacher layouts | authenticated | — | — |
 
@@ -183,6 +184,7 @@ Reads are page loads. They are indexed because their guards are part of the secu
 | RD-ASSESS-03 | `/guru/asesmen/<id>` | teacher | Class ownership; keys only after the assessment closes |
 | RD-ASSESS-04 | `/siswa/umpan-balik/<attemptId>` | student | Own attempt only |
 | RD-AI-01 | `/guru/peta` | teacher | Class ownership |
+| RD-AI-03 | Student layouts (tutor panel) | student | Own conversation only |
 | RD-ADMIN-01 | `/admin/pengguna`, `/admin/data-master`, `/admin/kurikulum`, `/admin/ai` | admin | Role |
 | RD-NOTIF-01 | Student and teacher layouts | authenticated | Own notifications only |
 
@@ -194,7 +196,7 @@ Reads are page loads. They are indexed because their guards are part of the secu
 2. An operation appears in exactly one group. Read surfaces form one group and never appear beside
    a mutating operation.
 3. The identifier count of this file equals the count in `API-SPEC.md`: fifty operations plus
-   thirteen read surfaces.
+   fourteen read surfaces.
 4. An identifier is never renumbered. A retired operation keeps its identifier and is marked
    retired in `API-SPEC.md`, so an old reference stays resolvable.
 5. A change to a path, a role or a request field is made in `API-SPEC.md` first and copied here in

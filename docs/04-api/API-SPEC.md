@@ -113,6 +113,8 @@ Open-attempt projections never include `is_correct` or `distractor_diagnosis`; t
 `OP-AI-04` is the only streamed endpoint. It rejects a non-JSON content type, a cross-origin
 `Origin`, and a missing session before any provider call. The guardrail query runs before prompt
 assembly, so an open assessment never enters the standard prompt (`DATA-FLOW.md` §7).
+A repeated `client_message_id` on the same session replays the stored assistant turn as the stored
+terminal frame with no provider call, so a retried question is idempotent (decision 13).
 
 ## 9. Analytics, Engagement and Notification Operations
 
@@ -155,6 +157,7 @@ because they expose a JSON payload.
 | RD-ASSESS-03 | `/guru/asesmen/<id>` | teacher | Class ownership; keys only after the assessment closes |
 | RD-ASSESS-04 | `/siswa/umpan-balik/<attemptId>` | student | Own attempt only |
 | RD-AI-01 | `/guru/peta` | teacher | Class ownership |
+| RD-AI-03 | Student layouts (tutor panel) | student | Own conversation only |
 | RD-ADMIN-01 | `/admin/pengguna`, `/admin/data-master`, `/admin/kurikulum`, `/admin/ai` | admin | Role |
 | RD-NOTIF-01 | Student and teacher layouts | authenticated | Own notifications only |
 

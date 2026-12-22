@@ -135,6 +135,7 @@ server entry point without opening the code.
 | `/admin/data-master` | `OP-ADMIN-04`, `OP-ADMIN-05` | reference rows of RD-ADMIN-01 |
 | `/admin/kurikulum` | `OP-ADMIN-06` | CP rows of RD-ADMIN-01 |
 | `/admin/ai` | `OP-ADMIN-07` | usage and quota of RD-ADMIN-01 |
+| Student layouts (tutor panel) | `OP-AI-04` | `getTutorPanelState` of RD-AI-03 |
 
 Every page also hosts `OP-AUTH-03` in the account menu and `OP-NOTIF-01` / `OP-NOTIF-02` over the
 `RD-NOTIF-01` list in the notification panel; those two operations are not repeated in the table.

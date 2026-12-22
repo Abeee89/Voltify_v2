@@ -44,6 +44,9 @@ The state is read from `assessment_attempts` through `assessment.getAttemptState
 assembly (`SDD.md` §8.3). The two features share one state source, so the tutor and the attempt
 page can never disagree about whether an attempt is open.
 
+A guarded refusal is logged on the stored assistant turn: `prompt_key`, `prompt_version` and
+`guarded_attempt_id`, with one `fallback` call record naming the trigger.
+
 ## 4. Streaming Contract
 
 
@@ -93,6 +96,7 @@ sequenceDiagram
 | Deletion | On a student's data-deletion request, `chat_messages` and `chat_sessions` are deleted (`DATA-FLOW.md` §9: chat content retained for the academic year, then deleted on request) |
 | Empty conversation | Three sample questions grounded in the current page are offered by the UI, never generated |
 | Simulation handoff | A question asked with a snapshot renders `Simulasi saat ini` as a compact context chip above the conversation; the snapshot is stored on the assistant turn (`chat_messages.simulation_snapshot`) |
+| Retry idempotency | A question repeated with the same `client_message_id` on the same session replays the stored assistant turn and calls no provider |
 
 ## 6. Refusal and Limits
 

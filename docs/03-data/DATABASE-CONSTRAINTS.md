@@ -89,6 +89,7 @@ belongs in the service when the decision needs the request's actor or two aggreg
 | `chat_sessions.student_id` | `users.id` | cascade | Personal data |
 | `chat_sessions.module_id` | `learning_modules.id` | set null | Thread may outlive a module |
 | `chat_messages.session_id` | `chat_sessions.id` | cascade | Composition |
+| `chat_messages.guarded_attempt_id` | `assessment_attempts.id` | set null | Attempt history outlives the chat row |
 | `material_chunks.module_id` | `learning_modules.id` | cascade | Derived from content |
 | `material_chunks.section_id` | `module_sections.id` | cascade | Derived from a section |
 | `learning_events.student_id` | `users.id` | cascade | Personal data |
@@ -139,6 +140,8 @@ belongs in the service when the decision needs the request's actor or two aggreg
 | `question_indicators_key` | `question_indicators` | Unique `(question_id, indicator_code)` |
 | `assessment_attempts_number_key` | `assessment_attempts` | Unique `(assessment_id, student_id, attempt_number)` |
 | `assessment_attempts_one_open` | `assessment_attempts` | Unique `(assessment_id, student_id)` where `status = 'in_progress'` |
+| `chat_sessions_student_key` | `chat_sessions` | Unique `(student_id)` — one session per student |
+| `chat_messages_client_key` | `chat_messages` | Unique `(session_id, client_message_id)` where `client_message_id IS NOT NULL` |
 | `student_answers_key` | `student_answers` | Unique `(attempt_id, question_id)` |
 | `assessment_results_attempt_key` | `assessment_results` | Unique `attempt_id` |
 | `retake_approvals_pending_key` | `retake_approvals` | Unique `(assessment_id, student_id)` where `used_by_attempt_id IS NULL` |
@@ -185,6 +188,9 @@ belongs in the service when the decision needs the request's actor or two aggreg
 | `assessment_attempts` | Submitted implies timestamp | `status <> 'submitted' OR submitted_at IS NOT NULL` |
 | `assessment_attempts` | Ordered timeline | `submitted_at IS NULL OR submitted_at >= started_at` |
 | `assessment_attempts` | Bounded submit key | `submit_idempotency_key IS NULL OR char_length(submit_idempotency_key) BETWEEN 16 AND 64` |
+| `chat_messages` | Prompt version floor | `prompt_version IS NULL OR prompt_version >= 1` |
+| `chat_messages` | Guarded turn records its attempt | `prompt_key IS NULL OR prompt_key <> 'tutor-guarded' OR guarded_attempt_id IS NOT NULL` |
+| `chat_messages` | Bounded client message id | `client_message_id IS NULL OR char_length(client_message_id) BETWEEN 16 AND 64` |
 | `student_answers` | Unanswered rows carry no verdict | `selected_option_id IS NOT NULL OR is_correct IS NULL` |
 | `assessment_results` | Bounds | `max_score > 0 AND score >= 0 AND score <= max_score AND percentage BETWEEN 0 AND 100` |
 | `ai_evaluations` | Revision floor | `revision >= 1` |
@@ -235,6 +241,7 @@ teacher review path after its ownership and state checks.
 | S-08 | Chunks exist only for published modules | Archive a module; assert chunks deleted |
 | S-09 | Attempt class equals assessment class | Attempt created for a reassigned assessment keeps its original class |
 | S-10 | Retake attempt number increments only with an approval | Start a second attempt without approval; expect `CONFLICT` |
+| S-11 | A guarded turn stores the attempt | `prompt_key = 'tutor-guarded'` requires `guarded_attempt_id`; the check constraint backs it |
 
 ## 9. Post-Migration Verification
 

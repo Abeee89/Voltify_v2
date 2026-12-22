@@ -33,6 +33,7 @@ let db: Db;
 let fixture: TutorFixture;
 let askTutor: typeof import('@/modules/ai-tutor/service').askTutor;
 let getConversation: typeof import('@/modules/ai-tutor/service').getConversation;
+let getTutorPanelState: typeof import('@/modules/ai-tutor/service').getTutorPanelState;
 let acceptSnapshot: typeof import('@/modules/ai-tutor/snapshot').acceptSnapshot;
 let simulation: typeof import('@/modules/simulation');
 
@@ -51,6 +52,7 @@ beforeAll(async () => {
   db = client.db;
   askTutor = service.askTutor;
   getConversation = service.getConversation;
+  getTutorPanelState = service.getTutorPanelState;
   acceptSnapshot = snapshotModule.acceptSnapshot;
   simulation = simulationModule;
   fixture = await seedTutorFixture(db, RUN);
@@ -261,7 +263,16 @@ suite('C07-01 tutor turn integration', () => {
     const conversation = await getConversation(fixture.actors.student);
     const assistant = conversation.turns.filter((turn) => turn.role === 'assistant').at(-1);
     expect(assistant?.simulationSnapshot).toMatchObject({ key: 'ohm-law' });
-  });
+
+    const panel = await getTutorPanelState(
+      fixture.actors.student,
+      { moduleId: fixture.moduleId },
+      linked.deps,
+    );
+    expect(panel.snapshot).toMatchObject({ key: 'ohm-law' });
+    expect(panel.turns).toEqual(conversation.turns);
+    expect(panel.suggestions).toEqual([]);
+});
 });
 
 async function sessionOf(studentId: string): Promise<string> {

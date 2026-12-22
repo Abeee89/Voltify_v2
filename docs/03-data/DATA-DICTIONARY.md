@@ -387,7 +387,7 @@ enum definitions are consolidated in `DATABASE-CONSTRAINTS.md`; indexes in `INDE
 | student_id | uuid | no | — | FK to `users`, cascade |
 | module_id | uuid | yes | — | FK to `learning_modules`, set null |
 | started_at | timestamptz | no | now() | |
-| last_message_at | timestamptz | no | now() | Sorted list of recent threads |
+| last_message_at | timestamptz | no | now() | Updated per turn |
 
 ### chat_messages
 
@@ -401,6 +401,8 @@ enum definitions are consolidated in `DATABASE-CONSTRAINTS.md`; indexes in `INDE
 | simulation_snapshot | jsonb | yes | — | Input and output of the engine when the question came from a simulation |
 | prompt_key | text | yes | — | |
 | prompt_version | integer | yes | — | |
+| client_message_id | text | yes | — | Idempotency key of the pair, 16–64 characters |
+| guarded_attempt_id | uuid | yes | — | FK to `assessment_attempts`, set null; the open attempt a guarded turn was guarded against |
 | created_at | timestamptz | no | now() | |
 
 ### ai_quotas

@@ -26,7 +26,7 @@ Related: `TEST-STRATEGY.md`, `docs/10-tasks/TASKS.md`, `docs/10-tasks/PROGRESS.m
 | M04 | AI contract suite (stub adapter) + RAG retrieval | `AI-QUALITY-TEST.md` run |
 | M05 | scoring idempotency + attempt lifecycle + tamper test | milestone test report |
 | M06 | evaluation persistence + narrative structure + fallback | `AI-QUALITY-TEST.md` run |
-| M07 | guardrail + origin/CSRF + streaming contract | `AI-QUALITY-TEST.md` run |
+| M07 | tutor context assembly, guard pipeline and streaming contract | `AI-QUALITY-TEST.md` run |
 | M08 | aggregation correctness + CSV shape + ownership | milestone test report |
 | M09 | badge eligibility + once-per-student | milestone test report |
 | M10 | notification dedupe + scope | milestone test report |

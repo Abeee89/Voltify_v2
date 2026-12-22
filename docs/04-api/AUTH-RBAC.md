@@ -140,6 +140,7 @@ table, which is why they are listed beside the operations they serve.
 | RD-ASSESS-03 | no | own | no | Owner teacher; keys only after the assessment closes |
 | RD-ASSESS-04 | no | no | own | The student's own attempt only |
 | RD-AI-01 | no | own | no | Owner of the class |
+| RD-AI-03 | no | no | own | The student's own conversation only (tutor panel) |
 | RD-ADMIN-01 | yes | no | no | Role |
 | RD-NOTIF-01 | yes | yes | yes | The caller's own notifications only |
 
@@ -158,6 +159,7 @@ named function in the owning module and applied inside the query it guards.
 | Student starts an attempt | Class of the assessment is enrolled for the student and the assessment is `published` inside its window |
 | Student reads an evaluation | `ai_evaluations.student_id = $actor` |
 | Admin reads usage | Role predicate only; no ownership, because the data is aggregated |
+| Student reads the tutor panel | `chat_sessions.student_id = $actor` |
 | Any module function | Ownership is checked inside the function, never in the component (ADR-0008) |
 
 Answer-key projection rule: the student query for options selects `id, label, text_markdown`;
