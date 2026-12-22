@@ -6,7 +6,7 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C07-02] - [Streaming contract and transport guards].
+Implement [C07-03] - [Assessment guardrail and refusal logging].
 
 
 
