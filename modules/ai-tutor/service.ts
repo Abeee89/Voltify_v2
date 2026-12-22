@@ -1,10 +1,12 @@
 /*
- * AI tutor orchestration (`OP-AI-04`, M07 C07-01 / T07-001, T07-005, T07-006).
+ * AI tutor orchestration (`OP-AI-04`, M07 C07-01 / C07-02).
  *
  * One ordered pipeline, never re-ordered (`IMPLEMENTATION-PLAN.md` decision 7): actor role →
- * body validation → replay check → session resolution → page scope → attempt guardrail → quota →
- * retrieval → assembly → provider → persistence. The transport guards and the frame emission are
- * C07-02's; this file produces the turn result and the stored rows they build on.
+ * transport (`application/json`, same-origin `Origin`, session) → body validation → replay check →
+ * session resolution → page scope → attempt guardrail → quota → retrieval → assembly → provider →
+ * output validation and frames → persistence. `streamTutor` is the route-facing entry (it applies
+ * the actor and transport guards and yields the decision-9 frames); `askTutor` runs the same turn
+ * without the transport guards and returns the whole answer.
  *
  * Guardrail position: the prompt key is chosen before quota, retrieval or assembly, so an open
  * assessment's option labels never enter a context block and the attempt never reaches a count
@@ -21,6 +23,18 @@ import type { Actor } from '@/modules/identity';
 import type { SimulationSnapshot } from '@/modules/simulation';
 import { assembleContext, type HistoryTurn } from './context';
 import {
+  checkTransport,
+  deltaFrame,
+  doneFrame,
+  rateLimitedFrame,
+  unavailableFrame,
+  TutorSentenceSplitter,
+  type TutorFrame,
+  type TutorFrameStream,
+  type TutorStreamOutcome,
+  type TransportInput,
+} from './frames';
+import {
   PROMPT_VERSION,
   TUTOR_LIMITS,
   promptKeyFor,
@@ -28,11 +42,14 @@ import {
   type PromptKey,
 } from './policy';
 import { acceptSnapshot } from './snapshot';
+import { sanitizeGeneratedText } from '@/platform/ai/sanitizer';
+import { TutorStreamValidator } from '@/platform/ai/validator';
 import type {
   OpenAttempt,
   PageContext,
   PageContextResult,
   RecordTutorCallInput,
+  RetrievedTutorChunk,
   TutorCallOutcome,
   TutorDeps,
   TutorTransaction,
@@ -81,6 +98,12 @@ export interface TutorRefusalResult {
   readonly code: 'RATE_LIMITED' | 'AI_UNAVAILABLE' | 'VALIDATION_FAILED' | 'FORBIDDEN';
   readonly retryAfterSeconds?: number;
   readonly text: string;
+}
+
+/** The route-facing entry input: the body fields plus the transport headers of `AUTH-RBAC.md` §8. */
+export interface StreamTutorInput extends AskTutorInput {
+  readonly transport: TransportInput;
+  readonly signal?: AbortSignal;
 }
 
 export interface StoredTurn {
@@ -257,20 +280,35 @@ function callRecord(input: {
     ...(input.errorCode !== undefined ? { errorCode: input.errorCode } : {}),
   };
 }
+/** Everything the pipeline resolved before the provider is contacted. */
+interface TurnPlan {
+  readonly sessionId: string;
+  readonly question: string;
+  readonly clientMessageId: string;
+  readonly snapshot: SimulationSnapshot | null;
+  readonly page: PageContext | null;
+  readonly promptKey: PromptKey;
+  readonly guardedAttemptId: string | null;
+  readonly guardedLabels: readonly string[];
+  readonly chunks: readonly RetrievedTutorChunk[];
+  readonly assembled: string;
+  readonly replay: typeof chatMessages.$inferSelect | null;
+}
+
+type TurnBegin =
+  | { readonly ok: true; readonly plan: TurnPlan }
+  | {
+      readonly ok: false;
+      readonly code: 'RATE_LIMITED' | 'AI_UNAVAILABLE';
+      readonly retryAfterSeconds?: number;
+    };
 
 /**
- * The whole turn of decision 7 up to persistence, returning the stored answer. A quota refusal
- * records `quota_blocked` and writes no `chat_messages` row; a provider failure before the first
- * delta records `provider_error` and writes no row; after the first delta the partial pair is
- * stored (`AI-TUTOR-SPEC.md` §4).
+ * Decision 7 steps 3–10: body validation, replay, session resolution, page scope, attempt
+ * guardrail, quota, retrieval and assembly, in that fixed order. Nothing here reaches the provider;
+ * a refusal returns instead of throwing so the caller can pick the frame or the error code.
  */
-export async function askTutor(
-  actor: Actor,
-  input: AskTutorInput,
-  deps: TutorDeps,
-): Promise<TutorTurnResult | TutorRefusalResult> {
-  if (!isStudent(actor)) throw new AppError('FORBIDDEN');
-
+async function beginTurn(actor: Actor, input: AskTutorInput, deps: TutorDeps): Promise<TurnBegin> {
   const validated = validateTutorQuestion({
     question: input.question,
     clientMessageId: input.clientMessageId,
@@ -288,24 +326,31 @@ export async function askTutor(
   if (replay !== null) {
     return {
       ok: true,
-      messageId: replay.id,
-      chunkIds: Array.isArray(replay.chunk_ids) ? replay.chunk_ids : [],
-      text: replay.content,
-      promptKey: (replay.prompt_key ?? 'tutor-socratic') as PromptKey,
-      promptVersion: replay.prompt_version ?? PROMPT_VERSION,
-      guardedAttemptId: replay.guarded_attempt_id,
-      outcome: 'success',
-      replayed: true,
+      plan: {
+        sessionId,
+        question: validated.question,
+        clientMessageId: validated.clientMessageId,
+        snapshot,
+        page: null,
+        promptKey: (replay.prompt_key ?? 'tutor-socratic') as PromptKey,
+        guardedAttemptId: replay.guarded_attempt_id,
+        guardedLabels: [],
+        chunks: [],
+        assembled: '',
+        replay,
+      },
     };
   }
 
-  const page = moduleId === null ? null : pageOrThrow(await deps.learning.getPageContext(actor, { moduleId }));
+  const page =
+    moduleId === null ? null : pageOrThrow(await deps.learning.getPageContext(actor, { moduleId }));
 
   // A snapshot is only accepted from a page that links a simulation (plan §5 step 4): the link is
   // read through `LearningPort`, never by querying a foreign table.
   if (snapshot !== null && (page === null || !page.simulationLinked)) {
     throw new AppError('FORBIDDEN');
   }
+
   // Guardrail before quota, retrieval and assembly (decision 7).
   const openAttempt = await openAttemptOf(actor, deps);
   const promptKey = promptKeyFor(openAttempt?.attemptId ?? null);
@@ -326,12 +371,7 @@ export async function askTutor(
       actor,
       callRecord({ promptKey, usage: null, latencyMs: 0, outcome: 'quota_blocked' }),
     );
-    return {
-      ok: false,
-      code: 'RATE_LIMITED',
-      retryAfterSeconds: quota.retryAfterSeconds,
-      text: '',
-    };
+    return { ok: false, code: 'RATE_LIMITED', retryAfterSeconds: quota.retryAfterSeconds };
   }
 
   const weakTopics =
@@ -368,73 +408,256 @@ export async function askTutor(
     guardedLabels,
   });
 
+  return {
+    ok: true,
+    plan: {
+      sessionId,
+      question: validated.question,
+      clientMessageId: validated.clientMessageId,
+      snapshot,
+      page,
+      promptKey,
+      guardedAttemptId,
+      guardedLabels,
+      chunks,
+      assembled: assembled.text,
+      replay: null,
+    },
+  };
+}
+
+/**
+ * Decision 7 steps 11–13 for one turn: the provider stream split into sentence frames, the
+ * incremental output validation, and the persistence of decision 10. Yields `delta` frames and
+ * exactly one terminal frame; the return value carries the stored identifiers.
+ *
+ * The four endings of decision 10 are decided here: `Hentikan` (the abort signal) persists the
+ * text received; a validation failure stops the stream and keeps the text received with
+ * `invalid_output`; a provider failure before the first delta writes no row and yields
+ * `AI_UNAVAILABLE`; after the first delta it persists the partial pair.
+ */
+async function* runTurnFrames(
+  actor: Actor,
+  input: AskTutorInput,
+  deps: TutorDeps,
+  signal?: AbortSignal,
+): TutorFrameStream {
+  const began = await beginTurn(actor, input, deps);
+  if (!began.ok) {
+    if (began.code === 'RATE_LIMITED') {
+      yield rateLimitedFrame(began.retryAfterSeconds ?? 0);
+      return { kind: 'refused', code: 'RATE_LIMITED', retryAfterSeconds: began.retryAfterSeconds };
+    }
+    yield unavailableFrame();
+    return { kind: 'refused', code: 'AI_UNAVAILABLE' };
+  }
+
+  const plan = began.plan;
+
+  // Replay (decision 13): the stored terminal frame, zero deltas, no provider call, no write.
+  if (plan.replay !== null) {
+    const stored = plan.replay;
+    const chunkIds = Array.isArray(stored.chunk_ids) ? stored.chunk_ids : [];
+    yield doneFrame(stored.id, chunkIds);
+    return {
+      kind: 'done',
+      messageId: stored.id,
+      chunkIds,
+      text: stored.content,
+      promptKey: (stored.prompt_key ?? 'tutor-socratic') as PromptKey,
+      promptVersion: stored.prompt_version ?? PROMPT_VERSION,
+      guardedAttemptId: stored.guarded_attempt_id,
+      outcome: 'success',
+      replayed: true,
+    };
+  }
+
+  const validator = new TutorStreamValidator();
+  const splitter = new TutorSentenceSplitter();
   const startedAt = Date.now();
-  let answer = '';
   let usage: TutorUsage | null = null;
   let outcome: TutorCallOutcome = 'success';
+  let invalidOutput = false;
+  let interrupted = false;
+
+  const emit = function* (sentences: readonly string[]): Generator<TutorFrame> {
+    for (const sentence of sentences) {
+      const checked = validator.push(sentence);
+      if (!checked.ok) {
+        invalidOutput = true;
+        outcome = 'invalid_output';
+        return;
+      }
+      yield deltaFrame(sentence);
+    }
+  };
+
+  const iterator = deps.aiCore
+    .streamTutorReply(actor, {
+      promptKey: plan.promptKey,
+      promptVersion: PROMPT_VERSION,
+      context: plan.assembled,
+    })
+    [Symbol.asyncIterator]();
+
+  // `Hentikan` must take effect while the provider is suspended mid-stream, so the abort races the
+  // iterator's `next()` instead of being polled between events.
+  const aborted = new Promise<'aborted'>((resolve) => {
+    if (signal?.aborted === true) {
+      resolve('aborted');
+      return;
+    }
+    signal?.addEventListener('abort', () => resolve('aborted'), { once: true });
+  });
 
   try {
-    for await (const event of deps.aiCore.streamTutorReply(actor, {
-      promptKey,
-      promptVersion: PROMPT_VERSION,
-      context: assembled.text,
-    })) {
-      if (event.type === 'delta') answer += event.value;
-      else usage = event.value;
+    for (;;) {
+      const step = await Promise.race([iterator.next(), aborted]);
+      if (step === 'aborted') {
+        interrupted = true;
+        break;
+      }
+      if (step.done === true) break;
+      const event = step.value;
+      if (event.type === 'delta') {
+        yield* emit(splitter.push(event.value));
+        if (invalidOutput) break;
+      } else {
+        usage = event.value;
+      }
     }
   } catch {
     outcome = 'provider_error';
+  } finally {
+    if (interrupted) await iterator.return?.(undefined);
   }
 
-  if (answer.trim().length === 0) {
+  if (!invalidOutput) {
+    const tail = splitter.flush();
+    if (tail !== null) yield* emit([tail]);
+  }
+
+  const received = validator.message;
+
+  if (received.trim().length === 0) {
+    // A validation failure on the very first sentence leaves no text to keep; the turn is still
+    // recorded as `invalid_output` (`SM-02`), not as a provider failure.
+    const failure: TutorCallOutcome = invalidOutput ? 'invalid_output' : 'provider_error';
     await deps.aiCore.recordCall(
       actor,
       callRecord({
-        promptKey,
+        promptKey: plan.promptKey,
         usage,
         latencyMs: Date.now() - startedAt,
-        outcome: 'provider_error',
-        errorCode: 'provider_error',
+        outcome: failure,
+        errorCode: failure,
       }),
     );
-    return { ok: false, code: 'AI_UNAVAILABLE', text: '' };
+    yield unavailableFrame();
+    return { kind: 'refused', code: 'AI_UNAVAILABLE' };
   }
 
-  const chunkIds = chunks.map((chunk) => chunk.id);
+  if (outcome === 'success' && !interrupted) {
+    const finalized = validator.finalize();
+    if (!finalized.ok) outcome = 'invalid_output';
+  }
+
+  const text = sanitizeGeneratedText(received);
+  const chunkIds = plan.chunks.map((chunk) => chunk.id);
   const now = new Date();
 
   const messageId = await db.transaction(async (tx) => {
     const id = await persistTurn(tx, actor, {
-      sessionId,
-      clientMessageId: validated.clientMessageId,
-      question: validated.question,
-      answer,
+      sessionId: plan.sessionId,
+      clientMessageId: plan.clientMessageId,
+      question: plan.question,
+      answer: text,
       chunkIds,
-      snapshot,
-      promptKey,
+      snapshot: plan.snapshot,
+      promptKey: plan.promptKey,
       promptVersion: PROMPT_VERSION,
-      guardedAttemptId,
+      guardedAttemptId: plan.guardedAttemptId,
       now,
     });
     await deps.aiCore.recordCall(
       actor,
-      callRecord({ promptKey, usage, latencyMs: Date.now() - startedAt, outcome }),
+      callRecord({ promptKey: plan.promptKey, usage, latencyMs: Date.now() - startedAt, outcome }),
     );
     return id;
   });
 
+  yield doneFrame(messageId, chunkIds);
   return {
-    ok: true,
+    kind: 'done',
     messageId,
     chunkIds,
-    text: answer,
-    promptKey,
+    text,
+    promptKey: plan.promptKey,
     promptVersion: PROMPT_VERSION,
-    guardedAttemptId,
+    guardedAttemptId: plan.guardedAttemptId,
     outcome,
     replayed: false,
   };
 }
+
+/**
+ * The route-facing entry of `OP-AI-04` (decision 7 steps 1–2): the actor role and the three
+ * transport guards of `AUTH-RBAC.md` §8 run before any port is touched, then the pipeline emits
+ * the frames of decision 9. A refusal throws the `API-ERROR-HANDLING.md` §9 code, so the deferred
+ * route file maps one error to one HTTP status and adds no logic of its own.
+ */
+export function streamTutor(
+  actor: Actor,
+  input: StreamTutorInput,
+  deps: TutorDeps,
+): TutorFrameStream {
+  if (!isStudent(actor)) throw new AppError('FORBIDDEN');
+  const transport = checkTransport(input.transport);
+  if (!transport.ok) throw new AppError(transport.code);
+  return runTurnFrames(actor, input, deps, input.signal);
+}
+
+/**
+ * The same turn without the transport guards, returning the whole answer instead of frames. The
+ * module contract of `MODULE-MAP.md` §3 keeps this shape for callers that already hold a session;
+ * the frame stream is `streamTutor`.
+ */
+export async function askTutor(
+  actor: Actor,
+  input: AskTutorInput,
+  deps: TutorDeps,
+): Promise<TutorTurnResult | TutorRefusalResult> {
+  if (!isStudent(actor)) throw new AppError('FORBIDDEN');
+
+  const frames = runTurnFrames(actor, input, deps);
+  let step = await frames.next();
+  while (step.done !== true) step = await frames.next();
+  const settled: TutorStreamOutcome = step.value;
+
+  if (settled.kind === 'refused') {
+    return {
+      ok: false,
+      code: settled.code,
+      ...(settled.retryAfterSeconds !== undefined
+        ? { retryAfterSeconds: settled.retryAfterSeconds }
+        : {}),
+      text: '',
+    };
+  }
+
+  return {
+    ok: true,
+    messageId: settled.messageId,
+    chunkIds: settled.chunkIds,
+    text: settled.text,
+    promptKey: settled.promptKey as PromptKey,
+    promptVersion: settled.promptVersion,
+    guardedAttemptId: settled.guardedAttemptId,
+    outcome: settled.outcome,
+    replayed: settled.replayed,
+  };
+}
+
 
 const TURN_WINDOW = TUTOR_LIMITS.historyTurns * 2;
 

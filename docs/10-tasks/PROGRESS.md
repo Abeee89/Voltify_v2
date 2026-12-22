@@ -18,7 +18,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | M04 | IN PROGRESS — C04-01..C04-05 implemented 2026-12-19/20 (5 of 5 chapters; closure evidence and the human gate remain) | M04 test and completion reports, then G5 | `BLK-003` for a production provider; C04-05 unit suite green (42 tests), but I-406/I-408 database rows are BLOCKED without `DATABASE_URL` (KI-2); the hourly-vs-daily quota window needs a human decision (`IMPLEMENTATION-C04-05.md` §8) and the C04-01 stub contract still has 3 failing fixtures |
 | M05 | IN PROGRESS — C05-01..C05-06 implemented 2026-12-20/21 (6 of 6 chapters; closure evidence and the human gate remain) | M05 test and completion reports, then the human gate | `DATABASE_URL` absent, so `0007_careless_mephistopheles` is generated but unapplied and I-501..I-514 are BLOCKED (KI-2); `audit_logs` is absent (F-126), so the `deleteQuestion`, `assessment.publish`, `assessment.close`, `attempt.void` and `retake.grant` audit rows are PARTIAL; M10's `notifyAssessmentPublished` is not built, so `publishAssessment` requires the injected writer; C05-05 projections and U-512/U-513/U-517 are complete locally while I-508/I-512 wait on the disposable branch; C05-06 bank/reuse/distribution and U-514/U-515/U-516 are complete locally while I-513/I-514 wait on the disposable branch; the three M05 specification instances exist |
 | M06 | IN PROGRESS — C06-01..C06-03 implemented 2026-12-21 (3 of 3 chapters; the documentation half, closure evidence and the human gate remain) | M06 documentation pass (plan step 9: the two FEATURE-SPEC instances and the listed contract rows, including the two new `AssessmentPort` reads), then the integration suite on a disposable Neon branch and the closure report/G7 | `DATABASE_URL`/`AUTH_SECRET` absent, so `0008_bitter_black_widow` is generated but unapplied and I-601..I-616 (including the new I-608/I-609/I-610/I-613/I-614) are BLOCKED (KI-2); `tests/unit/feedback` green (5 files, 70 tests) with U-607 added by C06-03; `AssessmentPort` gained `getRemedialSetForActor` and `getRemedialQuizItems` (contract delta to document in `MODULE-MAP.md` §3); `audit_logs` absent (F-126), so the `remedial.decide` audit leg is injected through `AuditPort` and a missing port refuses with `INTERNAL`; the S-05 trigger is appended manually to the migration; G7 is not raised and M06 tasks remain `OPEN` per plan decision 2 |
-| M07 | IN PROGRESS — C07-01 implemented 2026-12-22 (1 of 4 chapters); C07-02, C07-03, C07-04 remain | C07-02 streaming contract and transport guards, then C07-03 and C07-04, then the documentation half and the closure report/G8 | `DATABASE_URL`/`AUTH_SECRET` absent, so `0009_low_lethal_legion` is generated but unapplied and I-701..I-715 are BLOCKED (KI-2); `tests/unit/tutor` green (3 files, 41 tests) covering U-701, U-704, U-705, U-706, U-710, U-711; M08's `ProgressPort` is a fake, so `FR-AI-008`'s weak-topic leg is PARTIAL with owner M08 (decision 15); `E-701..E-703` are DEFERRED with the M00 scaffold (decision 14); no other module's adapter exists yet — the four ports are injected |
+| M07 | IN PROGRESS — C07-01 and C07-02 implemented 2026-12-22 (2 of 4 chapters); C07-03, C07-04 remain | C07-03 assessment guardrail and refusal logging, then C07-04 panel read surface, then the documentation half and the closure report/G8 | `DATABASE_URL`/`AUTH_SECRET` absent, so `0009_low_lethal_legion` is generated but unapplied and I-701..I-716 are BLOCKED (KI-2); `tests/unit/tutor` green (4 files, 53 tests) covering U-701, U-702, U-704, U-705, U-706, U-708, U-710, U-711; the guarded-label scan and the six refusal cases are C07-03; M08's `ProgressPort` is a fake, so `FR-AI-008`'s weak-topic leg is PARTIAL with owner M08 (decision 15); `E-701..E-703` are DEFERRED with the M00 scaffold (decision 14); no other module's adapter exists yet — the four ports are injected |
 | M08 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M09 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M10 | NOT STARTED | prompt 9 plan after G9 | G9 |
@@ -396,6 +396,24 @@ tutor/{schema,turn,session}.test.ts` (I-701, I-702, I-703, I-704, I-709, I-710, 
 written and BLOCKED without `DATABASE_URL`/`AUTH_SECRET`. `npx tsc --noEmit` has only
 pre-existing errors outside M07, `npx eslint` exit 0, `npm run db:generate` reports no drift.
 Report: `docs/10-tasks/milestones/M07/IMPLEMENTATION-C07-01.md`.
+
+**C07-02 (Streaming contract and transport guards)** — implemented 2026-12-22:
+`modules/ai-tutor/frames.ts` adds the four decision-9 frame shapes with their builders,
+`encodeFrame`, `TutorSentenceSplitter` and the pure `checkTransport` guard (content type → origin →
+session). `service.ts` splits the decision-7 pipeline into `beginTurn` (validation → replay →
+session → page scope → snapshot gate → guardrail → quota → retrieval → assembly) and
+`runTurnFrames` (provider stream → sentence split → incremental validation → persistence →
+terminal frame), exposes `streamTutor` as the route-facing generator and keeps `askTutor` as the
+frame-drained wrapper with its C07-01 result shape. Endings: `Hentikan` races the provider iterator
+so the partial pair is persisted, a mid-stream validation failure stops the stream with
+`invalid_output`, a pre-delta provider failure writes no row with `provider_error`, a post-delta
+failure stores the partial pair, a quota refusal records `quota_blocked` with a `RATE_LIMITED`
+frame, and a replay yields the stored `done` frame with no provider call. `tests/unit/tutor` is
+53 tests PASS (frames: U-702, U-708); `tests/integration/tutor/transport.test.ts` (I-705, I-706,
+I-707, I-708, I-711, I-712, I-713, I-716 and the frame-path replay) is written and BLOCKED without
+`DATABASE_URL`/`AUTH_SECRET`. `npx tsc --noEmit` has only pre-existing errors outside M07,
+`npx eslint` exit 0. Report: `docs/10-tasks/milestones/M07/IMPLEMENTATION-C07-02.md`.
+
 
 ## 4. Next Actions
 

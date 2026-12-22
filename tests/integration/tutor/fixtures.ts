@@ -260,6 +260,12 @@ export interface TutorDepsOptions {
   readonly quotaRefused?: boolean;
   readonly providerFails?: boolean;
   readonly pageForbidden?: boolean;
+  /** A provider stream that fails after it emitted this many deltas (before the rest). */
+  readonly failAfterDeltas?: number;
+  /** Overrides the provider event list; used to feed token-level or multi-sentence output. */
+  readonly deltas?: readonly string[];
+  /** Stops the provider after it emitted this many deltas, leaving the stream open to abort. */
+  readonly hangAfterDeltas?: boolean;
 }
 
 /**
@@ -362,13 +368,24 @@ export function makeTutorDeps(db: Db, fixture: TutorFixture, options: TutorDepsO
     streamTutorReply(_actor, input) {
       calls.stream.push({ ...input });
       const answer = options.answer ?? ANSWER;
+      const pieces = options.deltas ?? [answer];
       const events: TutorProviderEvent[] = [
-        { type: 'delta', value: answer },
+        ...pieces.map((value): TutorProviderEvent => ({ type: 'delta', value })),
         { type: 'usage', value: USAGE },
       ];
       return (async function* generate() {
-        if (options.providerFails === true) throw new Error('provider down');
-        for (const event of events) yield event;
+        for (let index = 0; index < events.length; index += 1) {
+          if (options.providerFails === true && index === 0) throw new Error('provider down');
+          if (options.failAfterDeltas !== undefined && index === options.failAfterDeltas) {
+            throw new Error('provider failed mid-stream');
+          }
+          if (options.hangAfterDeltas === true && index === 1) {
+            await new Promise<void>(() => {});
+          }
+          const event = events[index];
+          if (event === undefined) return;
+          yield event;
+        }
       })();
     },
     async recordCall(_actor, input) {

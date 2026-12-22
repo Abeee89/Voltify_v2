@@ -1,10 +1,12 @@
 /*
- * `modules/ai-tutor` public entry (`MODULE-MAP.md` §3, M07 C07-01).
+ * `modules/ai-tutor` public entry (`MODULE-MAP.md` §3, M07 C07-01 / C07-02).
  *
- * The three contract functions are `askTutor`, `getConversation` and `appendMessage`; the panel
- * read surface is `getTutorPanelState` (C07-04), the stream frames are C07-02 and `acceptSnapshot`
- * is the only path from a client simulation payload to a stored snapshot. Policy, context and port
- * helpers are exported so the pure unit suites can exercise them without a seam.
+ * The contract functions are `askTutor`, `getConversation` and `appendMessage`; `streamTutor`
+ * plus the `frames.ts` surface (`checkTransport`, frame builders, `encodeFrame`,
+ * `TutorSentenceSplitter`) is the streaming contract of C07-02; the panel read surface is
+ * `getTutorPanelState` (C07-04) and `acceptSnapshot` is the only path from a client simulation
+ * payload to a stored snapshot. Policy, context and port helpers are exported so the pure unit
+ * suites can exercise them without a seam.
  *
  * The barrel carries no `server-only` marker: `service.ts` carries it, so a client component that
  * imports an operation still fails the build, while a form that only needs the caps imports the
@@ -17,13 +19,38 @@ export {
   currentMode,
   getConversation,
   listSessionMessages,
+  streamTutor,
   type AppendMessageInput,
   type AskTutorInput,
   type StoredTurn,
+  type StreamTutorInput,
   type TutorConversation,
   type TutorRefusalResult,
   type TutorTurnResult,
 } from './service';
+
+export {
+  TUTOR_REQUEST_MEDIA_TYPE,
+  TUTOR_STREAM_MEDIA_TYPE,
+  TutorSentenceSplitter,
+  checkTransport,
+  deltaFrame,
+  doneFrame,
+  encodeFrame,
+  isErrorFrame,
+  rateLimitedFrame,
+  unavailableFrame,
+  type DeltaFrame,
+  type DoneFrame,
+  type RateLimitedFrame,
+  type TransportInput,
+  type TransportRefusal,
+  type TransportVerdict,
+  type TutorFrame,
+  type TutorFrameStream,
+  type TutorStreamOutcome,
+  type UnavailableFrame,
+} from './frames';
 
 export {
   CONTEXT_CAPS,
