@@ -6,7 +6,7 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C07-03] - [Assessment guardrail and refusal logging].
+Implement [C07-04] - [Panel contract and deferred UI].
 
 
 
