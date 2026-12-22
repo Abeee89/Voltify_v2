@@ -6,13 +6,13 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C07-04] - [Panel contract and deferred UI].
+Implement [C08-01] - [Event logging and progress projection].
 
 
 
 MILESTONE:
 
-[M07]
+[M08]
 
 
 
