@@ -3,12 +3,26 @@ import { and, asc, eq } from 'drizzle-orm';
 import { db } from '@/platform/db/client';
 import { learningEvents, studentProgress } from '@/platform/db/schema';
 import { AppError } from '@/platform/errors/app-error';
-import { requireRole } from '@/modules/identity';
+import { requireRole, type Actor } from '@/modules/identity';
 import { getModuleSequence } from '@/modules/learning';
+import { buildEventRow, resolveEventClassId } from './events';
+import {
+  computeWeakTopics,
+  type WeakTopicRow,
+} from './policy';
+import type {
+  AnalyticsDeps,
+  AttemptStatusName,
+  EnrollmentRef,
+} from './ports';
+import { applyEventProjection } from './progress';
 import {
   analyticsFields,
   completeModuleSchema,
+  getWeakTopicsSchema,
+  parseRecordEvent,
   planModuleCompletion,
+  type GetWeakTopicsInput,
   type ProgressStatus,
 } from './schema';
 
@@ -199,4 +213,286 @@ export async function completeModule(
     completed_at: outcome.completed_at.toISOString(),
     first: outcome.first,
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// C08-01: event ingestion, progress view and weak topics (M08 T08-001, T08-002)
+// ---------------------------------------------------------------------------------------------
+
+/** Decision 7.7 / `API-SPEC.md` §12: event ingestion is 60 per minute per student. */
+export const EVENT_INGESTION_LIMIT = 60;
+export const EVENT_INGESTION_WINDOW_SECONDS = 60;
+
+function requireStudent(actor: Actor): void {
+  if (actor.role !== 'student') throw new AppError('FORBIDDEN');
+}
+
+export interface RecordEventResult {
+  readonly ok: true;
+}
+
+/**
+ * `OP-ANALYTICS-01` (`FR-ANALYTICS-003`, decision 9): validate → rate-limit seam → resolve the
+ * single live class → insert the event and project it in one transaction. A refusal at any step
+ * writes neither the `learning_events` row nor the `student_progress` change.
+ */
+export async function recordEvent(
+  actor: Actor,
+  input: unknown,
+  deps: AnalyticsDeps,
+): Promise<RecordEventResult> {
+  requireStudent(actor);
+  const parsed = parseRecordEvent(input);
+  if (!parsed.ok) {
+    throw new AppError('VALIDATION_FAILED', { fields: parsed.fields });
+  }
+  const event = parsed.value;
+
+  const verdict = await deps.rateLimit.consume(actor, {
+    bucket: 'event_ingestion',
+    limit: EVENT_INGESTION_LIMIT,
+    windowSeconds: EVENT_INGESTION_WINDOW_SECONDS,
+  });
+  if (!verdict.allowed) {
+    throw new AppError('RATE_LIMITED', {
+      fields: { retry_after_seconds: String(verdict.retryAfterSeconds) },
+    });
+  }
+
+  const classId = await resolveEventClassId(actor, event.module_id, deps);
+  const now = (deps.now ?? (() => new Date()))();
+  const row = buildEventRow(actor.userId, event, classId, now);
+
+  await db.transaction(async (tx) => {
+    await tx.insert(learningEvents).values(row);
+    if (event.module_id !== undefined) {
+      await applyEventProjection(tx, {
+        studentId: actor.userId,
+        moduleId: event.module_id,
+        eventType: event.event_type,
+        durationSeconds: event.duration_seconds ?? null,
+        now,
+      });
+    }
+  });
+
+  return { ok: true };
+}
+
+/** One module row of the decision-11 progress view. */
+export interface StudentProgressModule {
+  readonly moduleId: string;
+  readonly title: string;
+  readonly classId: string;
+  readonly className: string;
+  readonly status: ProgressStatus;
+  readonly readingSeconds: number;
+  readonly firstOpenedAt: string | null;
+  readonly completedAt: string | null;
+  readonly simulationInteractions: number;
+  readonly tutorQuestions: number;
+}
+
+/** One attempt row of the decision-11 progress view. */
+export interface StudentProgressAttempt {
+  readonly attemptId: string;
+  readonly assessmentId: string;
+  readonly assessmentTitle: string;
+  readonly assessmentType: string;
+  readonly attemptNumber: number;
+  readonly status: AttemptStatusName;
+  readonly submittedAt: string | null;
+  readonly score: number;
+  readonly maxScore: number;
+  readonly percentage: number;
+}
+
+export interface StudentProgressTotals {
+  readonly modulesCompleted: number;
+  readonly readingSeconds: number;
+  readonly simulationInteractions: number;
+  readonly attemptsSubmitted: number;
+  readonly averagePercentage: number;
+}
+
+export interface StudentProgressResult {
+  readonly modules: readonly StudentProgressModule[];
+  readonly attempts: readonly StudentProgressAttempt[];
+  readonly totals: StudentProgressTotals;
+}
+
+/**
+ * `FR-ANALYTICS-001` (decision 11): the calling student's own progress. Every source call is
+ * actor-scoped, and a fact row of another student returned by a hostile port fake is filtered
+ * defensively before it can appear in the response. `averagePercentage` averages submitted
+ * attempts only.
+ */
+export async function getStudentProgress(
+  actor: Actor,
+  _input: Record<string, never>,
+  deps: AnalyticsDeps,
+): Promise<StudentProgressResult> {
+  requireStudent(actor);
+
+  const enrollments: readonly EnrollmentRef[] = await deps.classes.getEnrollments(actor);
+  const progressRows = await db
+    .select({
+      module_id: studentProgress.module_id,
+      status: studentProgress.status,
+      reading_seconds: studentProgress.reading_seconds,
+      first_opened_at: studentProgress.first_opened_at,
+      completed_at: studentProgress.completed_at,
+    })
+    .from(studentProgress)
+    .where(eq(studentProgress.student_id, actor.userId));
+  const progressByModule = new Map(progressRows.map((row) => [row.module_id, row]));
+
+  const simulationRows = await db
+    .select({ module_id: learningEvents.module_id })
+    .from(learningEvents)
+    .where(
+      and(
+        eq(learningEvents.student_id, actor.userId),
+        eq(learningEvents.event_type, 'simulation_interaction'),
+      ),
+    );
+  const simulationByModule = new Map<string, number>();
+  for (const row of simulationRows) {
+    if (row.module_id === null) continue;
+    simulationByModule.set(
+      row.module_id,
+      (simulationByModule.get(row.module_id) ?? 0) + 1,
+    );
+  }
+
+  const modules: StudentProgressModule[] = [];
+  const attempts: StudentProgressAttempt[] = [];
+  const seenModules = new Set<string>();
+
+  for (const enrollment of enrollments) {
+    const classModules = await deps.learning.listModulesForStudent(actor, enrollment.classId);
+    const consultations = await deps.aiTutor.getConsultationCounts(actor, {
+      studentId: actor.userId,
+      classId: enrollment.classId,
+    });
+    const questionsByModule = new Map<string, number>();
+    for (const entry of consultations) {
+      if (entry.moduleId === null) continue;
+      questionsByModule.set(
+        entry.moduleId,
+        (questionsByModule.get(entry.moduleId) ?? 0) + entry.questions,
+      );
+    }
+
+    const orderedModules = [...classModules].sort(
+      (left, right) =>
+        left.orderIndex - right.orderIndex || left.moduleId.localeCompare(right.moduleId),
+    );
+    for (const moduleFact of orderedModules) {
+      if (seenModules.has(moduleFact.moduleId)) continue;
+      seenModules.add(moduleFact.moduleId);
+      const progress = progressByModule.get(moduleFact.moduleId);
+      modules.push({
+        moduleId: moduleFact.moduleId,
+        title: moduleFact.title,
+        classId: enrollment.classId,
+        className: enrollment.className,
+        status: progress?.status ?? 'not_started',
+        readingSeconds: progress?.reading_seconds ?? 0,
+        firstOpenedAt: progress?.first_opened_at ? progress.first_opened_at.toISOString() : null,
+        completedAt: progress?.completed_at ? progress.completed_at.toISOString() : null,
+        simulationInteractions: simulationByModule.get(moduleFact.moduleId) ?? 0,
+        tutorQuestions: questionsByModule.get(moduleFact.moduleId) ?? 0,
+      });
+    }
+
+    const facts = await deps.assessment.getClassAttemptFacts(actor, {
+      classId: enrollment.classId,
+      studentId: actor.userId,
+      statuses: ['submitted', 'expired'],
+    });
+    for (const fact of facts.attempts) {
+      if (fact.studentId !== actor.userId) continue;
+      if (fact.status !== 'submitted' && fact.status !== 'expired') continue;
+      attempts.push({
+        attemptId: fact.attemptId,
+        assessmentId: fact.assessmentId,
+        assessmentTitle: fact.assessmentTitle,
+        assessmentType: fact.assessmentType,
+        attemptNumber: fact.attemptNumber,
+        status: fact.status,
+        submittedAt: fact.submittedAt ? fact.submittedAt.toISOString() : null,
+        score: fact.score,
+        maxScore: fact.maxScore,
+        percentage: fact.percentage,
+      });
+    }
+  }
+
+  attempts.sort((left, right) => {
+    const leftDate = left.submittedAt ?? '';
+    const rightDate = right.submittedAt ?? '';
+    if (leftDate !== rightDate) return leftDate < rightDate ? 1 : -1;
+    return left.attemptId.localeCompare(right.attemptId);
+  });
+
+  const submittedAttempts = attempts.filter((attempt) => attempt.status === 'submitted');
+  const averagePercentage =
+    submittedAttempts.length === 0
+      ? 0
+      : Math.round(
+          (submittedAttempts.reduce((sum, attempt) => sum + attempt.percentage, 0) /
+            submittedAttempts.length) *
+            100,
+        ) / 100;
+
+  return {
+    modules,
+    attempts,
+    totals: {
+      modulesCompleted: modules.filter((entry) => entry.status === 'completed').length,
+      readingSeconds: modules.reduce((sum, entry) => sum + entry.readingSeconds, 0),
+      simulationInteractions: modules.reduce(
+        (sum, entry) => sum + entry.simulationInteractions,
+        0,
+      ),
+      attemptsSubmitted: submittedAttempts.length,
+      averagePercentage,
+    },
+  };
+}
+
+/** Decision 15 output row; matches M07's `ProgressPort` weak-topic shape. */
+export type WeakTopic = WeakTopicRow;
+
+/**
+ * M07 decision 15's obligation (decision 15): the class-scoped weak topics of one student.
+ * Authorized for the student themselves or the owning teacher of `classId`; an admin is
+ * refused. `ClassesPort.getClassScope` answers the teacher ownership check with the uniform
+ * `FORBIDDEN` for an unknown or foreign class.
+ */
+export async function getWeakTopics(
+  actor: Actor,
+  input: GetWeakTopicsInput,
+  deps: AnalyticsDeps,
+): Promise<readonly WeakTopic[]> {
+  if (actor.role === 'admin') throw new AppError('FORBIDDEN');
+  const parsed = getWeakTopicsSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new AppError('VALIDATION_FAILED', { fields: analyticsFields(parsed.error) });
+  }
+  const { studentId, classId } = parsed.data;
+
+  if (actor.role === 'student') {
+    if (actor.userId !== studentId) throw new AppError('FORBIDDEN');
+  } else {
+    await deps.classes.getClassScope(actor, classId);
+  }
+
+  const facts = await deps.assessment.getClassAttemptFacts(actor, {
+    classId,
+    studentId,
+    statuses: ['submitted', 'expired'],
+  });
+  return computeWeakTopics(facts.attempts, studentId);
 }

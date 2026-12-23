@@ -1,3 +1,13 @@
+import {
+  DURATION_MAX_SECONDS,
+  DURATION_MIN_SECONDS,
+  EVENT_TYPES,
+  payloadProblem,
+  requiresModuleId,
+  requiresSimulationKey,
+  type JsonPayload,
+} from './policy';
+
 import { z } from 'zod';
 
 /*
@@ -76,9 +86,90 @@ export const completeModuleSchema = z.object({
 export function analyticsFields(error: z.ZodError): Record<string, string> {
   const fields: Record<string, string> = {};
   for (const issue of error.issues) {
+    if (issue.code === 'unrecognized_keys') {
+      for (const key of issue.keys) {
+        if (!(key in fields)) fields[key] = 'Kolom tidak dikenal.';
+      }
+      continue;
+    }
     const field = issue.path[0];
     if (typeof field !== 'string' || field in fields) continue;
     fields[field] = issue.message;
   }
   return fields;
 }
+
+/**
+ * `OP-ANALYTICS-01` request of decision 9: exactly `event_type`, `module_id?`,
+ * `simulation_key?`, `duration_seconds?` and `payload`; `class_id` is never accepted from the
+ * client (strict object), and the conditional requirements are checked after the field shapes.
+ */
+export const recordEventSchema = z
+  .strictObject({
+    event_type: z.enum(EVENT_TYPES, 'Tipe peristiwa tidak dikenali.'),
+    module_id: z.uuid('Modul tidak dikenali.').optional(),
+    simulation_key: z
+      .string('Kunci simulasi tidak dikenali.')
+      .min(1, 'Kunci simulasi wajib diisi.')
+      .max(128, 'Kunci simulasi maksimal 128 karakter.')
+      .optional(),
+    duration_seconds: z
+      .number('Durasi harus berupa angka.')
+      .int('Durasi harus bilangan bulat.')
+      .min(DURATION_MIN_SECONDS, 'Durasi tidak boleh negatif.')
+      .max(DURATION_MAX_SECONDS, 'Durasi maksimal 86400 detik.')
+      .optional(),
+    payload: z
+      .unknown()
+      .superRefine((value, ctx) => {
+        const problem = payloadProblem(value);
+        if (problem !== null) ctx.addIssue({ code: 'custom', message: problem });
+      })
+      .transform((value) => value as JsonPayload),
+  })
+  .superRefine((value, ctx) => {
+    if (requiresModuleId(value.event_type) && value.module_id === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['module_id'],
+        message: 'Modul wajib diisi untuk peristiwa ini.',
+      });
+    }
+    if (requiresSimulationKey(value.event_type) && value.simulation_key === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['simulation_key'],
+        message: 'Kunci simulasi wajib diisi.',
+      });
+    }
+    if (!requiresSimulationKey(value.event_type) && value.simulation_key !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['simulation_key'],
+        message: 'Kunci simulasi hanya untuk interaksi simulasi.',
+      });
+    }
+  });
+
+export type RecordEventInput = z.infer<typeof recordEventSchema>;
+
+export type ParseRecordEventResult =
+  | { readonly ok: true; readonly value: RecordEventInput }
+  | { readonly ok: false; readonly fields: Record<string, string> };
+
+/** Pure decision-9 parse: the value on success, or the field sentences on the failure. */
+export function parseRecordEvent(input: unknown): ParseRecordEventResult {
+  const parsed = recordEventSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, fields: analyticsFields(parsed.error) };
+  }
+  return { ok: true, value: parsed.data };
+}
+
+/** Decision 15 input: the student and the class whose attempts are aggregated. */
+export const getWeakTopicsSchema = z.strictObject({
+  studentId: z.uuid('Siswa tidak dikenali.'),
+  classId: z.uuid('Kelas tidak dikenali.'),
+});
+
+export type GetWeakTopicsInput = z.infer<typeof getWeakTopicsSchema>;

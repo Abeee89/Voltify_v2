@@ -443,10 +443,12 @@ enum definitions are consolidated in `DATABASE-CONSTRAINTS.md`; indexes in `INDE
 | class_id | uuid | yes | — | FK to `classes`, set null |
 | module_id | uuid | yes | — | FK to `learning_modules`, set null |
 | simulation_key | text | yes | — | Engine key for simulation events |
-| event_type | event_type | no | — | |
+| event_type | event_type | no | — | One of the eight literals listed below |
 | duration_seconds | integer | yes | — | Null for instantaneous events |
 | payload | jsonb | no | '{}' | Event-specific detail, bounded in size |
 | occurred_at | timestamptz | no | now() | |
+
+The eight `event_type` literals, in enum order, are `module_open`, `section_view`, `module_complete`, `simulation_interaction`, `tutor_question`, `assessment_start`, `assessment_submit`, `flashcard_review`. The table is append-only; only the FK cascade deletes rows (C08-01).
 
 ### student_progress
 
@@ -459,6 +461,8 @@ enum definitions are consolidated in `DATABASE-CONSTRAINTS.md`; indexes in `INDE
 | reading_seconds | integer | no | 0 | Projected from events |
 | first_opened_at | timestamptz | yes | — | |
 | completed_at | timestamptz | yes | — | |
+
+One row per `(student_id, module_id)` (`student_progress_key`). `reading_seconds` and the timestamps are projected from projectable events in the ingestion transaction: `module_open` and `section_view` add the coalesced duration and keep the first opening, `module_complete` completes idempotently, and the other five event types never change this table (C08-01).
 
 ### simulation_attempts
 

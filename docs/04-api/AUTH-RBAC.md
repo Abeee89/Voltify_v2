@@ -160,7 +160,10 @@ named function in the owning module and applied inside the query it guards.
 | Student reads an evaluation | `ai_evaluations.student_id = $actor` |
 | Admin reads usage | Role predicate only; no ownership, because the data is aggregated |
 | Student reads the tutor panel | `chat_sessions.student_id = $actor` |
+| Student or owning teacher reads weak topics | Student: `assessment_attempts.student_id = $actor`; teacher: owner of the class through `classes.getClassScope()` (foreign and unknown class both `FORBIDDEN`); admin refused |
 | Any module function | Ownership is checked inside the function, never in the component (ADR-0008) |
+
+Analytics reads the caller's live enrollments through `RD-CLASS-02` (`removed_at IS NULL`), so a removed enrollment counts as zero in class resolution. `getWeakTopics()` accepts a student only for their own `studentId`; a teacher must own `classId` via `classes.getClassScope()`; an admin is refused before validation.
 
 Answer-key projection rule: the student query for options selects `id, label, text_markdown`;
 `is_correct` and `distractor_diagnosis` are selected only by the scoring function and by the teacher

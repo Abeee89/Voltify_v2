@@ -29,7 +29,7 @@ belongs in the service when the decision needs the request's actor or two aggreg
 | `assessment_type` | `pretest`, `quiz`, `posttest` | Immutable after the first attempt |
 | `assessment_status` | `draft`, `published`, `closed`, `archived` | Linear; `closed` is irreversible except by archiving |
 | `attempt_status` | `in_progress`, `submitted`, `expired`, `voided` | `in_progress` → `submitted` or `expired`; `submitted` → `voided` only by a teacher action that is audited |
-| `event_type` | eight values listed in `DATA-DICTIONARY.md` | Append-only |
+| `event_type` | `module_open`, `section_view`, `module_complete`, `simulation_interaction`, `tutor_question`, `assessment_start`, `assessment_submit`, `flashcard_review` (see `DATA-DICTIONARY.md` §8) | Append-only |
 | `progress_status` | `not_started`, `in_progress`, `completed` | Monotone within a module |
 | `ai_feature` | `feedback`, `tutor`, `embedding`, `remedial` | Append-only |
 | `ai_outcome` | `success`, `invalid_output`, `provider_error`, `quota_blocked`, `fallback` | Append-only |
@@ -152,7 +152,7 @@ belongs in the service when the decision needs the request's actor or two aggreg
 | `remedial_items_key` | `remedial_items` | Unique `(set_id, question_id)` |
 | `ai_quotas_window_key` | `ai_quotas` | Unique `(scope, scope_id, period_start)` |
 | `material_chunks_section_index_key` | `material_chunks` | Unique `(section_id, chunk_index)` |
-| `student_progress_key` | `student_progress` | Unique `(student_id, module_id)` |
+| `student_progress_key` | `student_progress` | Unique `(student_id, module_id)` — full unique, not partial |
 | `notes_key` | `notes` | Unique `(student_id, module_id)` |
 | `badges_key_key` | `badges` | Unique `key` |
 | `student_badges_pkey` | `student_badges` | Primary key `(student_id, badge_id)` |
