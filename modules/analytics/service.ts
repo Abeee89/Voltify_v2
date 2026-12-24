@@ -12,13 +12,16 @@ import {
 } from './policy';
 import type {
   AnalyticsDeps,
+  AttemptFactsQuery,
   AttemptStatusName,
   EnrollmentRef,
 } from './ports';
 import { applyEventProjection } from './progress';
+import { computeClassHeatmap, type ClassHeatmapResult } from './heatmap';
 import {
   analyticsFields,
   completeModuleSchema,
+  getClassHeatmapSchema,
   getWeakTopicsSchema,
   parseRecordEvent,
   planModuleCompletion,
@@ -495,4 +498,42 @@ export async function getWeakTopics(
     statuses: ['submitted', 'expired'],
   });
   return computeWeakTopics(facts.attempts, studentId);
+}
+
+/** Decision 12 result; the pure `heatmap.ts` owns the cell, row and drill-down shape. */
+export type { ClassHeatmapResult } from './heatmap';
+
+/**
+ * `RD-AI-01` / `FR-ANALYTICS-002` (decision 12): the teacher's or admin's misconception heatmap
+ * for one class. The class scope comes from `ClassesPort.getClassScope` (uniform `FORBIDDEN`
+ * for an unknown or foreign class); the attempt facts are requested with the frozen scope
+ * (`submitted`/`expired`, closed assessments only, optional assessment type and window), and the
+ * pure builder re-applies the scope defensively so a hostile port cannot leak an open assessment.
+ */
+export async function getClassHeatmap(
+  actor: Actor,
+  input: unknown,
+  deps: AnalyticsDeps,
+): Promise<ClassHeatmapResult> {
+  if (actor.role !== 'teacher' && actor.role !== 'admin') throw new AppError('FORBIDDEN');
+  const parsed = getClassHeatmapSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new AppError('VALIDATION_FAILED', { fields: analyticsFields(parsed.error) });
+  }
+  const { classId, assessmentType, from, to } = parsed.data;
+  const scope = await deps.classes.getClassScope(actor, classId);
+  const query: AttemptFactsQuery = {
+    classId: scope.classId,
+    statuses: ['submitted', 'expired'],
+    closedOnly: true,
+    ...(assessmentType !== undefined ? { assessmentType } : {}),
+    ...(from !== undefined ? { from } : {}),
+    ...(to !== undefined ? { to } : {}),
+  };
+  const facts = await deps.assessment.getClassAttemptFacts(actor, query);
+  return computeClassHeatmap(scope.classId, scope.className, facts.attempts, {
+    ...(assessmentType !== undefined ? { assessmentType } : {}),
+    ...(from !== undefined ? { from } : {}),
+    ...(to !== undefined ? { to } : {}),
+  });
 }

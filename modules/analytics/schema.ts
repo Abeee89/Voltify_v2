@@ -10,6 +10,8 @@ import {
 
 import { z } from 'zod';
 
+import { HEATMAP_MAX_RANGE_DAYS, HEATMAP_MAX_RANGE_MS } from './heatmap';
+
 /*
  * Transport schema and the one pure decision of the analytics projection (`DATA-DICTIONARY.md` §8,
  * `OP-ANALYTICS-01`).
@@ -173,3 +175,51 @@ export const getWeakTopicsSchema = z.strictObject({
 });
 
 export type GetWeakTopicsInput = z.infer<typeof getWeakTopicsSchema>;
+
+const heatmapBound = z
+  .union([z.date(), z.string('Tanggal tidak valid.')], 'Tanggal tidak valid.')
+  .transform((value) => new Date(value))
+  .refine((value) => !Number.isNaN(value.getTime()), 'Tanggal tidak valid.');
+
+/**
+ * Decision 12 input (`RD-AI-01`): the class, an optional assessment type, and an optional
+ * `from`/`to` window — both or neither, `from < to`, at most 366 days. Bound values are parsed
+ * into `Date` instances for the service and the pure heatmap filter.
+ */
+export const getClassHeatmapSchema = z
+  .strictObject({
+    classId: z.uuid('Kelas tidak dikenali.'),
+    assessmentType: z.enum(['pretest', 'quiz', 'posttest'], 'Jenis asesmen tidak dikenali.').optional(),
+    from: heatmapBound.optional(),
+    to: heatmapBound.optional(),
+  })
+  .superRefine((value, ctx) => {
+    const hasFrom = value.from !== undefined;
+    const hasTo = value.to !== undefined;
+    if (hasFrom !== hasTo) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [hasFrom ? 'to' : 'from'],
+        message: 'Tanggal awal dan akhir harus diisi bersama.',
+      });
+      return;
+    }
+    if (value.from === undefined || value.to === undefined) return;
+    if (value.from.getTime() >= value.to.getTime()) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['to'],
+        message: 'Tanggal akhir harus setelah tanggal awal.',
+      });
+      return;
+    }
+    if (value.to.getTime() - value.from.getTime() > HEATMAP_MAX_RANGE_MS) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['to'],
+        message: `Rentang tanggal maksimal ${HEATMAP_MAX_RANGE_DAYS} hari.`,
+      });
+    }
+  });
+
+export type GetClassHeatmapInput = z.infer<typeof getClassHeatmapSchema>;

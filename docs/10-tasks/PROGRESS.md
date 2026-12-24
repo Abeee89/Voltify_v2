@@ -19,7 +19,7 @@ implementation stages, so `PROJECT-STATUS.md` stays a gate record only.
 | M05 | IN PROGRESS — C05-01..C05-06 implemented 2026-12-20/21 (6 of 6 chapters; closure evidence and the human gate remain) | M05 test and completion reports, then the human gate | `DATABASE_URL` absent, so `0007_careless_mephistopheles` is generated but unapplied and I-501..I-514 are BLOCKED (KI-2); `audit_logs` is absent (F-126), so the `deleteQuestion`, `assessment.publish`, `assessment.close`, `attempt.void` and `retake.grant` audit rows are PARTIAL; M10's `notifyAssessmentPublished` is not built, so `publishAssessment` requires the injected writer; C05-05 projections and U-512/U-513/U-517 are complete locally while I-508/I-512 wait on the disposable branch; C05-06 bank/reuse/distribution and U-514/U-515/U-516 are complete locally while I-513/I-514 wait on the disposable branch; the three M05 specification instances exist |
 | M06 | IN PROGRESS — C06-01..C06-03 implemented 2026-12-21 (3 of 3 chapters; the documentation half, closure evidence and the human gate remain) | M06 documentation pass (plan step 9: the two FEATURE-SPEC instances and the listed contract rows, including the two new `AssessmentPort` reads), then the integration suite on a disposable Neon branch and the closure report/G7 | `DATABASE_URL`/`AUTH_SECRET` absent, so `0008_bitter_black_widow` is generated but unapplied and I-601..I-616 (including the new I-608/I-609/I-610/I-613/I-614) are BLOCKED (KI-2); `tests/unit/feedback` green (5 files, 70 tests) with U-607 added by C06-03; `AssessmentPort` gained `getRemedialSetForActor` and `getRemedialQuizItems` (contract delta to document in `MODULE-MAP.md` §3); `audit_logs` absent (F-126), so the `remedial.decide` audit leg is injected through `AuditPort` and a missing port refuses with `INTERNAL`; the S-05 trigger is appended manually to the migration; G7 is not raised and M06 tasks remain `OPEN` per plan decision 2 |
 | M07 | IN PROGRESS — C07-01..C07-04 implemented 2026-12-22 (4 of 4 chapters; the documentation half, closure evidence and the human gate remain) | M07 closure preparation: apply `0009_low_lethal_legion` and run the §7 suite on a disposable Neon branch, write `docs/13-reports/M07-TEST-REPORT.md`, then raise `G8` for the human | `DATABASE_URL`/`AUTH_SECRET` absent, so `0009_low_lethal_legion` is generated but unapplied and I-701..I-716 are BLOCKED (KI-2); `tests/unit/tutor` green (6 files, 73 tests) covering U-701..U-712; the refusal classifier is deterministic keyword matching, so an unusual paraphrase reaches the provider and is bounded by the guarded scan instead; M08's `ProgressPort` is a fake, so `FR-AI-008`'s weak-topic leg is PARTIAL with owner M08 (decision 15); `E-701..E-703`, `CMP-53..CMP-57`, the `/api/v1/tutor/stream` route file and the `RD-AI-03` page are DEFERRED with the M00 scaffold (decision 14); the panel read reports `quota: null` because the frozen `AiCorePort` has no quota reader; no other module's adapter exists yet — the four ports are injected |
-| M08 | IN PROGRESS — C08-01 implemented 2026-12-23 (1 of 5 chapters; planning approved) | C08-02 heatmap (or run `tests/integration/analytics` on a disposable Neon branch), then C08-03..C08-05 and closure | `DATABASE_URL`/`AUTH_SECRET` absent, so `tests/integration/analytics` (I-801..I-804, I-812, I-814, I-815) is BLOCKED and I-810 is BLOCKED on `R-805` (KI-2); production port adapters wait for the M00 scaffold (decision 18); no producer page for four event types (`R-813`) |
+| M08 | IN PROGRESS — C08-01..C08-02 implemented 2026-12-24 (2 of 5 chapters; planning approved) | C08-03..C08-05 and closure (or run `tests/integration/analytics` on a disposable Neon branch) | `DATABASE_URL`/`AUTH_SECRET` absent, so `tests/integration/analytics` (I-801..I-804, I-805, I-806, I-812, I-814, I-815) is BLOCKED and I-810 is BLOCKED on `R-805` (KI-2); production port adapters wait for the M00 scaffold (decision 18); no producer page for four event types (`R-813`) |
 | M09 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M10 | NOT STARTED | prompt 9 plan after G9 | G9 |
 | M11 | NOT STARTED | prompt 9 plan after G9 | G9 |
@@ -464,6 +464,22 @@ C08-01 rows in `DATA-DICTIONARY.md`, `DATABASE-CONSTRAINTS.md`, `MODULE-MAP.md`,
 new DRAFT `docs/09-specifications/ANALYTICS-DASHBOARD-SPEC.md`. Report:
 `docs/10-tasks/milestones/M08/IMPLEMENTATION-C08-01.md`.
 
+**C08-02 (Misconception heatmap)** — implemented 2026-12-24:
+`modules/analytics/heatmap.ts` adds the pure decision-12 builder (`computeClassHeatmap`,
+`filterHeatmapAttempts`, `HEATMAP_MIN_ATTEMPTS = 5`) with topic rows, indicator columns,
+row-derived cell denominators, `null` shares for unanswered topics, drill-down option counts
+and distractor diagnosis; `modules/analytics/schema.ts` adds the strict `getClassHeatmapSchema`
+(UUID class, optional pretest/quiz/posttest, paired `from`/`to` instants, `from < to`, ≤ 366
+days); `getClassHeatmap(actor, input, deps)` rejects non-teacher/non-admin actors before
+validation, resolves class scope and requests `statuses: ['submitted', 'expired']`,
+`closedOnly: true` facts through the existing `ClassesPort`/`AssessmentPort` seams. Unit:
+`tests/unit/analytics/heatmap.test.ts` covers U-805, U-806 and U-813; `npx vitest run
+tests/unit/analytics` is 6 files / 50 tests PASS. Integration:
+`tests/integration/analytics/heatmap.test.ts` adds I-805/I-806; `tests/integration/analytics`
+is 3 files / 10 tests skipped (BLOCKED KI-2). `npx eslint` exit 0; `npx tsc --noEmit` has only
+the pre-existing errors outside M08. Docs: new DRAFT
+`docs/09-specifications/ANALYTICS-EXPORT-SPEC.md`; `MODULE-MAP.md` §3. Report:
+`docs/10-tasks/milestones/M08/IMPLEMENTATION-C08-02.md`.
 
 ## 4. Next Actions
 
@@ -500,4 +516,4 @@ new DRAFT `docs/09-specifications/ANALYTICS-DASHBOARD-SPEC.md`. Report:
 
 Status: APPROVED
 Owner: Research Student
-Last Updated: 2026-12-23
+Last Updated: 2026-12-24
