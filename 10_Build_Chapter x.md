@@ -6,7 +6,7 @@ Act as a Senior Full-Stack Engineer.
 
 TASK:
 
-Implement [C08-01] - [Event logging and progress projection].
+Implement [C08-02] - [Heatmap].
 
 
 
